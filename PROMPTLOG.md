@@ -1,6 +1,7 @@
 Summary Prompt Log & AI Contribution Record
 
-This log summarizes AI collaborative workflow with Google Gemini in chronological order.
+This log summarizes AI collaborative workflow in chronological order. Stages 1-7 were done with
+**Google Gemini**; stage 8 was a later review-and-hardening pass done with **Claude (Claude Code)**.
 
 | Stage | User Prompt / Direction | AI Assistant Contribution |
 | :--- | :--- | :--- |
@@ -12,4 +13,26 @@ This log summarizes AI collaborative workflow with Google Gemini in chronologica
 | **6. Simulation 3: Infinite $N$ Bifurcation Curve** | Proposed reusing `kuramoto_oa_ode` and `solve_order_parameter` to graph the steady-state $r$ vs. $K$ phase transition and coherent branch above $K_c$, and asked for a clarification on Python tuple unpacking (`idx, k_val` and `_, r_trajectory`). | Created `kuramoto_bifurcation.py` with `sweep_coupling_strength()`, accounting for critical slowing down near $K_c = 2\gamma$ (`t_max = 120.0`, `r0 = 0.01`), added a dashed `Kc` marker, and explained tuple unpacking in `enumerate()` and throwaway `_` variables. |
 | **7. Simulation 4: Empirical Firefly PRC (`led_firesync`)** | Selected Martin et al. (2026) and provided the source code from `peleg-lab/led_firesync/blob/master/simulation/prc_simulator.py`, requesting an $N = 100$ bifurcation script combining their empirical PRC with our existing Manim plotting pipeline. | Integrated the Peleg Lab's `wrap1`, `wrap_half`, `_alpha`, `R_tanh_step`, `Z_from_R`, and `make_tanh_prc` functions directly into `kuramoto_led_firesync_bifurcation.py`, vectorized the $100 \times 100$ unit-phase interaction matrix, added tail-window averaging to smooth finite $N$ fluctuations, and compiled the final documentation, attribution statement, and `README.md`. |
 
-```
+---
+
+## Stage 8: Review & Hardening Pass (Claude / Claude Code)
+
+A later session reviewing the finished project and acting on what it found. Direction given by the
+user as a six-item list; the AI assessed the repository first, then planned and executed.
+
+| Item | User Prompt / Direction | AI Assistant Contribution |
+| :--- | :--- | :--- |
+| **8.1 Assessment** | Asked for an independent assessment of the project as a class project, before any changes. | Read every script, the README, the bibliography and the environment file; re-derived the Gaussian $K_c$ and the Ott-Antonsen steady state independently to check the documentation's claims against the code. |
+| **8.2 Documentation correctness** | Fix the broken README run commands; remove the "linear Landau damping" label. | Corrected two run commands that named files which do not exist (`kuramoto_bifurcation.py`, `kuramoto_led_firesync_bifurcation.py`). Replaced the Landau damping claim with the correct statement (exponential relaxation at rate $\gamma - K/2$ on the Ott-Antonsen manifold) plus an explanation of why the reduction cannot exhibit Landau damping. Corrected the Gaussian threshold from the quoted $K_c \approx 1.28$ ($\sigma = 0.8$) to $1.596$, the value for the $\sigma = 1.0$ the scene actually runs. |
+| **8.3 PRC provenance check** | Check the PRC parameters; reframe the firefly strand as questioning the phase-response assumption rather than resolving it. | Retrieved the upstream `prc_simulator.py` and established that the four shape parameters have **no upstream defaults**, that this project's values lie outside upstream's own search grid, and that $y_0 = 0$ makes $Z$ perfectly odd -- switching off the excitation-inhibition asymmetry the upstream paper is about. Measured the asymmetry and jump location across parameter sets. Also established that upstream is an event-driven *single* oscillator with no pairwise coupling, so only the PRC function is shared. Documented all of it in `RESULTS.md`. |
+| **8.4 Simulation 4 robustness** | Use multiple seeds and give error measurements; update the animation. | Rewrote the sweep to run over 10 independent realizations returning mean, SD and SEM; replaced the `r > 0.25` threshold with a measured criterion (floor + 3 SD, interpolated); fixed a latent bug where the $j = i$ self-term was included in the pairwise average (harmless at $y_0 = 0$, a spurious uniform frequency offset otherwise); moved the expensive sweep out of `construct()` into a cached `--compute` step; added $\pm 1$ SD bands. Added a `PRCShapeComparison` scene comparing symmetric PRC, asymmetric PRC and sine coupling at matched peak amplitude. |
+| **8.5 Numerical validation** | Highlight checking the numerics against the closed form. | Wrote `validate_closed_form.py`: five checks (swept $r_\infty$ vs. $\sqrt{1-2\gamma/K}$; the $\mathcal{O}(N)$ identity vs. the $\mathcal{O}(N^2)$ double sum; the two duplicated solver copies against each other; the Gaussian $K_c$ formula, confirmed by simulation; and vector-valued grid sampling against an exact $K=0$ solution). Exits non-zero on any breach and emits `data/validation_table.md`. Identified and documented the near-threshold deviation as critical slowing down rather than solver error. |
+| **8.6 Reproducibility** | Fix the reproducibility gaps; get the media onto GitHub; write a separate maths-and-results summary. | Replaced a 256-package `win-64` conda export with a portable `environment.yml` (keeping the export as `environment.lock.yml`); added `make_figures.py` to copy renders into a tracked `figures/` under stable names; wrote `RESULTS.md` as the mathematics-and-results document, leaving `README.md` as introduction and operating manual. |
+| **8.7 Environment fault found** | (Not requested -- surfaced while trying to run the code.) | Scripts were dying with no traceback: `solve_ivp` whenever an interpolated output grid was requested for a system of dimension $\ge 2$, and Manim's renderer part-way through its first animation. Diagnosed this twice incorrectly (a scipy/Python 3.14 binary fault; then antivirus interference) before the Windows event log gave the exception code as `0xC06D007F`, the MSVC delay-load failure. Root cause: the interpreter was being invoked by absolute path without `conda activate`, so `<env>/Library/bin` was off `PATH` and MKL's threading layer could not delay-load `libiomp5md.dll` -- which it does on the *first BLAS call*, not at import, hence the crash landing far from its cause and only where a real matrix product is dispatched. Confirmed by dispatch: `MKL_THREADING_LAYER=SEQUENTIAL` and `TBB` work, the default `INTEL` does not. Removed the mistaken `python <3.14` pin, corrected `README.md` and `RESULTS.md`, and rendered all six scenes on Python 3.14.10. |
+| **8.8 Figure layout fixes** | (Found by looking at the renders once they would run.) | Two collisions visible only in the output: the $K_c$ annotation overlapped the $r$ axis label, and the comparison legend sat on top of the $x$ axis and its tick labels. Moved the legend inside the axes into the dead space under the saturated curves. |
+
+**Verification status at end of stage 8:** all five numerical checks pass (`validate_closed_form.py`,
+exit 0); the sweep cache recomputes from scratch in about 5.5 minutes; and all six Manim scenes
+render clean at `-qh` and `-sqh`, with the resulting figures tracked in `figures/`. The earlier
+claim in this log that the renderer could not run on the machine used for this pass was wrong --
+see item 8.7.

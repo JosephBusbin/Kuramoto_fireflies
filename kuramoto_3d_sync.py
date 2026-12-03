@@ -3,7 +3,7 @@ from scipy.integrate import solve_ivp
 from manim import (
     BLUE,
     DEGREES,
-     Sphere,
+    Sphere,
     ThreeDAxes,
     ThreeDScene,
     VGroup,
@@ -47,20 +47,28 @@ def solve_kuramoto_subset(
     omega = rng.normal(loc=omega_mean, scale=omega_std, size=n_total)
     theta0 = rng.uniform(low=0.0, high=2.0 * np.pi, size=n_total)
 
-    # Integrate the full N-oscillator system over the discrete time grid
-    t_eval = np.linspace(0.0, t_max, num_steps)
+    # Integrate the full N-oscillator system adaptively, then sample onto a uniform
+    # grid ourselves rather than passing `t_eval`. `max_step` is capped so the
+    # solver emits at least as many points as the output grid, which keeps the
+    # resampling error negligible -- check 5 of validate_closed_form.py measures
+    # it against the exact K = 0 solution.
     solution = solve_ivp(
         fun=kuramoto_mean_field_ode,
         t_span=(0.0, t_max),
         y0=theta0,
-        t_eval=t_eval,
         args=(omega, k_coupling),
         method="RK45",
+        max_step=t_max / num_steps,
     )
 
-    # Slice the first n_sample rows to consistently track the exact same oscillators over time
-    sampled_phases = solution.y[:n_sample, :]
-    return solution.t, sampled_phases
+    t_grid = np.linspace(0.0, t_max, num_steps)
+
+    # Slice the first n_sample rows to consistently track the exact same oscillators
+    # over time, then resample those rows onto the uniform grid.
+    sampled_phases = np.vstack(
+        [np.interp(t_grid, solution.t, row) for row in solution.y[:n_sample, :]]
+    )
+    return t_grid, sampled_phases
 
 
 class Kuramoto3DSynchronization(ThreeDScene):

@@ -3,8 +3,15 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# Manim media output (rendered videos, images, cached TeX builds)
+# Manim scratch output (rendered videos, images, cached TeX builds, partial movies).
+# The final renders this project ships are copied into figures/ by make_figures.py
+# and ARE tracked -- Manim stamps its own filenames with its version number, so
+# linking to media/ directly would break on every upgrade.
 media/
+
+# Local scratch and throwaway diagnostics
+_diag_*.py
+*.log
 
 # Environment & local settings
 .env

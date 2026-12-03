@@ -18,18 +18,24 @@ def solve_order_parameter(
     t_max: float = 10.0,
     num_steps: int = 50,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Integrate r(t) over [0, t_max] on a discrete time grid."""
-    # Generate evenly spaced evaluation time points and integrate via RK45
-    t_eval = np.linspace(0.0, t_max, num_steps)
+    """Integrate r(t) over [0, t_max] and sample onto an even time grid.
+
+    We integrate adaptively and resample with np.interp rather than passing a
+    `t_eval` grid to scipy. Either would work; resampling explicitly keeps the
+    interpolation visible instead of hidden inside the solver, and makes
+    `max_step` a straightforward accuracy/cost control. All four scripts sample
+    the same way for consistency.
+    """
     solution = solve_ivp(
         fun=kuramoto_oa_ode,
         t_span=(0.0, t_max),
         y0=[r0],
-        t_eval=t_eval,
         args=(k_coupling, gamma),
         method="RK45",
+        max_step=t_max / max(1, num_steps),
     )
-    return solution.t, solution.y[0]
+    t_grid = np.linspace(0.0, t_max, num_steps)
+    return t_grid, np.interp(t_grid, solution.t, solution.y[0])
 
 
 class InfiniteKuramotoOrderParameter(Scene): # Incoherent -> Coherent
@@ -61,7 +67,7 @@ class InfiniteKuramotoOrderParameter(Scene): # Incoherent -> Coherent
         )
         labels = axes.get_axis_labels(x_label="t", y_label="r(t)") #label the axes
 
-        # instatiate the graph object add add out x,y and visual specificaitons
+        # instantiate the graph object and add our x, y and visual specifications
         graph = axes.plot_line_graph(
             x_values=t_vals,
             y_values=r_vals,
@@ -69,13 +75,20 @@ class InfiniteKuramotoOrderParameter(Scene): # Incoherent -> Coherent
             add_vertex_dots=False,
         )
 
-        # add to the self animation object our axes, labels, and play the construction of the graph
+        # add our axes and labels to the scene, then play the construction of the graph
         self.add(axes, labels)
         self.play(Create(graph), run_time=5.0)
         self.wait(2.0) #hold at the end for two seconds
 
 class InfiniteKuramotoOrderParameterIncoherence(Scene): # Coherent -> Incoherent
-    """Animate the time evolution of r(t) in the first quadrant. Starting from coherence under low coupling."""
+    """Animate r(t) decaying from near-perfect coherence under sub-critical coupling.
+
+    With K = 1.5 < Kc = 2*gamma, r = 0 is the stable fixed point of the Ott-Antonsen
+    ODE, so r relaxes to it exponentially at rate (gamma - K/2). This is NOT Landau
+    damping: that is a phase-mixing effect in the full kinetic equation, and the
+    Ott-Antonsen reduction cannot exhibit it because the dynamics have already been
+    restricted to a finite-dimensional invariant manifold.
+    """
 
     def construct(self) -> None:
         k_coupling = 1.5

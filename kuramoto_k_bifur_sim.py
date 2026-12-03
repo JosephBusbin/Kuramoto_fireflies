@@ -17,18 +17,24 @@ def solve_order_parameter(
     t_max: float = 10.0,
     num_steps: int = 50,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Integrate r(t) over [0, t_max] on a discrete time grid."""
-    # Generate evenly spaced evaluation time points and integrate via RK45
-    t_eval = np.linspace(0.0, t_max, num_steps)
+    """Integrate r(t) over [0, t_max] and sample onto an even time grid.
+
+    We integrate adaptively and resample with np.interp rather than passing a
+    `t_eval` grid to scipy. Either would work; resampling explicitly keeps the
+    interpolation visible instead of hidden inside the solver, and makes
+    `max_step` a straightforward accuracy/cost control. All four scripts sample
+    the same way for consistency.
+    """
     solution = solve_ivp(
         fun=kuramoto_oa_ode,
         t_span=(0.0, t_max),
         y0=[r0],
-        t_eval=t_eval,
         args=(k_coupling, gamma),
         method="RK45",
+        max_step=t_max / max(1, num_steps),
     )
-    return solution.t, solution.y[0]
+    t_grid = np.linspace(0.0, t_max, num_steps)
+    return t_grid, np.interp(t_grid, solution.t, solution.y[0])
 
 def sweep_coupling_strength(
     k_max: float = 6.0,
