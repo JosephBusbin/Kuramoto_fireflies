@@ -460,11 +460,24 @@ def run_window(n: int, tau: float) -> tuple[float, int]:
 
 
 def solve_part_a(n: int, k_hat: float, seed: int, protocol: str = "random",
-                 gamma: float = GAMMA) -> tuple[np.ndarray, np.ndarray]:
-    """One noiseless realization. Returns (t_grid, r)."""
+                 gamma: float = GAMMA,
+                 t_max: float | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """One noiseless realization. Returns (t_grid, r).
+
+    `t_max` overrides the run_window length, for a caller that needs the trace over a
+    window of its own choosing rather than one scaled to the relaxation time -- the
+    population model of extension 2 wants exactly one night, every time, because it
+    averages r over the night. The output-grid rule is unchanged: STEPS_PER_TAU points
+    per relaxation time, with the same floor, so a near-threshold night (large tau, few
+    relaxation times to a night) is not left under-sampled.
+    """
     k_coupling = coupling_from_k_hat(k_hat, gamma, 0.0)
     tau = relaxation_time(k_coupling, gamma, 0.0)
-    t_max, num_steps = run_window(n, tau)
+    if t_max is None:
+        t_max, num_steps = run_window(n, tau)
+    else:
+        t_max = float(t_max)
+        num_steps = int(max(200, round((t_max / tau) * STEPS_PER_TAU)))
 
     rng = np.random.default_rng(seed)
     omega = draw_frequencies(n, rng, gamma)

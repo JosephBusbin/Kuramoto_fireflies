@@ -118,10 +118,10 @@ which is what caught it.
 ## 5. Numerical validation against closed forms
 
 This is the part worth dwelling on: wherever an exact answer exists, the code is checked
-against it. [`validate_closed_form.py`](validate_closed_form.py) runs thirteen independent
+against it. [`validate_closed_form.py`](validate_closed_form.py) runs sixteen independent
 checks and exits non-zero if any tolerance is breached, so it doubles as a regression
 test. Checks 1&ndash;5 cover the three models of §§1&ndash;6; checks 6&ndash;13 were
-added with the extension of §7.
+added with extension 1 (§7) and checks 14&ndash;16 with extension 2 (§8).
 
 ```bash
 python validate_closed_form.py
@@ -146,14 +146,26 @@ headline numbers:
 | 11 | halving $M$ or $N_\omega$; the $\tan$ quadrature | $4.6\times10^{-6}$; $2.2\times10^{-16}$ |
 | 12 | Euler&ndash;Maruyama vs. $\mathrm{Var}\,\theta = 2Dt$ and $\mathbb{E}[r^2] = 1/N$ | $5.7\times10^{-3}$ rel. |
 | 13 | finite-$N$ ensemble vs. infinite-$N$ hierarchy | $1.2\times10^{-2}$ rel. |
+| 14 | the yearly map vs. `solve_ivp` on the same ODE | $3.8\times10^{-12}$ rel. |
+| 15 | the $I_c$, $I_{\max}$ identities; the $K-I$ drift degeneracy | $4.7\times10^{-16}$; $1.4\times10^{-17}$ |
+| 16 | simulated collapse threshold vs. the closed-form $I_c$ | $0.014$ in $I/I_{\max}$ |
 
-Checks 2, 3, 5, 6 and 9 are exact identities and come out at machine precision, as does
-check 10 above threshold. Checks 12 and 13 are the loosest because both sides carry
-sampling noise: check 13 compares a $5000$-oscillator stochastic ensemble against a
+Checks 2, 3, 5, 6, 9 and 15 are exact identities and come out at machine precision, as
+does check 10 above threshold. Checks 12, 13 and 16 are the loosest because both sides
+carry sampling noise: check 13 compares a $5000$-oscillator stochastic ensemble against a
 continuum solution, so agreement to one percent is the expected outcome rather than a weak
-one. It is also the only check that tests two codepaths against each other rather than
-against theory, which is what would catch a normalization mismatch between the two halves
-of §7.4 that the results compare. Check 1 is the interesting one.
+one. Checks 13 and 16 are also the only ones that test two codepaths against each other
+rather than against theory, which is what would catch a normalization mismatch between the
+two halves of §7.4 that the results compare, or between the two layers of §8.
+
+Check 14 is the load-bearing one for extension 2, and it was verified to be so rather than
+assumed: swapping the exact yearly map for an Euler step of the same ODE makes it fail on
+both of its criteria &mdash; $20$ relative error against `solve_ivp`, and escape from
+$[0,N_{\max}]$ at $|g| = 2$. Check 16 was tightened after the fact for the opposite reason.
+As first written it asserted $g \le 0$ at $I = 0.5\,I_{\max}$, which measures
+$-0.0029$ against a three-seed standard error of $0.012$ &mdash; a quarter of a standard
+error from failing on seed luck alone. It now reports the interpolated crossing against a
+tolerance set from the finite-$N$ shift §8.6 measures. Check 1 is the interesting one.
 
 ### Where the numerics genuinely deviate, and why
 
@@ -346,7 +358,7 @@ might synchronize where this one cannot.
 Settling that is out of scope here, and deliberately so. Resolving it would need upstream's
 fitted parameters — which live in `simulation/all_tanh_prc_params_scores_histograms.csv`, a file
 large enough that we were unable to retrieve it — together with an event-driven integrator
-rather than a mean-field ODE. See §10.
+rather than a mean-field ODE. See §11.
 
 ### 6.5 Why the sweep is cached, and why it is slower than it looks
 
@@ -377,7 +389,7 @@ Two things were tried and rejected on measurement rather than principle:
 
 ---
 
-## 7. Extension: how long synchronization takes
+## 7. Extension 1: how long synchronization takes
 
 Sections 1&ndash;6 answer *whether* a population synchronizes. This section asks *how long it
 takes*, how that time scales with the size of the population, what independent phase noise does
@@ -692,7 +704,369 @@ comparing two codepaths against each other rather than against theory.
 
 ---
 
-## 8. Environment hazard: activate the environment
+## 8. Extension 2: coherence as a demographic rate
+
+Extension 1 asked *when* a swarm synchronizes. It never asked what being late or being weak
+**costs**. This extension closes that gap by making coherence a rate: if finding a mate depends
+on a coherent display, then $r$ is not only an order parameter, it is a per-capita birth rate.
+The question changes from "does the swarm synchronize tonight" to "does the population still
+exist in thirty years."
+
+It is deliberately smaller than extension 1 &mdash; no new closure, no new solver, no stochastic
+layer. The phase layer is extension 1's integrator run over one display window; the population
+layer is three lines of algebra. What it buys is a result that the algebra alone predicts and the
+simulation then shifts: **there is a band of light intensity in which the display is still
+visibly synchronous and the population is nonetheless going extinct.**
+
+### 8.1 The model, and the one constant that was removed
+
+Light enters as a reduction of the effective coupling, which is where the documented mechanisms
+act &mdash; masking of the bioluminescent signal and suppression of flashing both degrade how
+strongly one firefly is driven by the others:
+
+$$\frac{d\Theta_i}{dt} = \omega_i + (K-I)\,r\sin(\psi-\Theta_i),
+\qquad 0 \le I \le K .$$
+
+The upper limit is a modelling boundary, not a technicality: above $I = K$ the coupling changes
+sign and this becomes a *repulsive* Kuramoto model, in which incoherence is actively stabilized.
+That is a different model, not a stronger version of this one.
+
+On the yearly scale, logistic growth whose per-capita rate is last season's coherence:
+
+$$\frac{dN}{dt} = g(r)\,N\left(1-\frac{N}{N_{\max}}\right),
+\qquad g(r) = \beta + \alpha r, \qquad \alpha > 0,\ \beta < 0 .$$
+
+An earlier version of this carried a third constant, an additive baseline $\nu \le 0$ for the
+natural difficulty of synchronizing, so that $g = \beta + \nu + \alpha r$. It was removed, and
+the reason is worth stating rather than hiding: $\beta$ and $\nu$ appear **only** in the sum
+$\beta + \nu$. No measurement of $N(t)$ or $r(t)$ can separate them, and carrying both invites
+fitting two numbers to one piece of information. The removal is exact, not an approximation; the
+model lost no expressive power.
+
+The growth rate is written $g$ and not $\gamma$ on purpose. $\gamma$ is the Lorentzian half-width
+on nearly every page above, where $K_c = 2(\gamma+D)$; reusing it here would put $K_c = 2\gamma$
+and $g(r)$ in the same equation.
+
+**One intensity absorbs both light channels.** Extension 1 carried two: masking lowers
+$K_{\mathrm{eff}}$, phase noise raises $K_c$. This extension carries one, and the justification
+is algebra rather than convenience. Since $K_c = 2(\gamma+D)$, the systems $(K,\gamma,D)$ and
+$(K-2D,\gamma,0)$ share both $K_c$ and the linear growth rate $\lambda$, so
+
+$$I \longleftrightarrow I_{\mathrm{mask}} + 2D$$
+
+is **exact at linear order** &mdash; it reproduces the threshold and the timescale, which is more
+than a dimensional argument would give. Where it stops being exact is the plateau height, and
+that is the weakest joint in this extension, so it is stated plainly. §7.4 measured
+$r_\infty = 0.707$ for pure frequency spread against $0.831$ for pure noise at matched $\hat K$:
+noise is *gentler* on coherence. Folding $D$ into $I$ therefore swaps a gentle channel for a
+harsh one and **understates** coherence, by about $15\%$ at $\hat K = 2$ (the ratio
+$0.707/0.831$), with the discrepancy vanishing at both ends since $r_\infty \to 0$ as
+$\hat K \to 1$ and $r_\infty \to 1$ as $\hat K \to \infty$. Understating coherence overstates the
+harm, so every threshold below is conservative *in a known direction*. A simplification whose
+error has a sign is defensible; one whose error has no sign is not.
+
+### 8.2 What the model gives before any simulation
+
+The point of writing these down first is that the simulation then has something to be checked
+against rather than merely explored.
+
+**A persistence threshold.** $g(r) > 0$ exactly when $r > r^\ast \equiv -\beta/\alpha$. Only the
+*ratio* matters, so $\alpha$ and $\beta$ are not independently meaningful for any threshold.
+
+**Two critical intensities, and they are not equal.** With $r_\infty = \sqrt{1-K_c/(K-I)}$,
+
+$$I_{\max} = K - K_c \quad (\text{synchrony disappears}), \qquad
+I_c = K - \frac{K_c}{1-r^{\ast 2}} \quad (\text{the population collapses}),$$
+
+$$I_{\max} - I_c = K_c\,\frac{r^{\ast 2}}{1-r^{\ast 2}} \;>\; 0$$
+
+for **every** $r^\ast \in (0,1)$. The gap is not a feature of the parameters chosen below; it is a
+property of the model. There is always a band of light in which the swarm still synchronizes,
+measurably and visibly, and the population still declines to extinction.
+
+This is the same shape as extension 1's finding that the operative threshold $A_{\mathrm{night}}$
+sits strictly below the mathematical one $A_c$ (§7.8). In both extensions the system fails before
+the bifurcation, and in both it fails for a reason the bifurcation analysis cannot see &mdash;
+there, detectability at finite $N$; here, demography.
+
+Reading $I_c$ the other way: it *falls* as $r^\ast$ rises and reaches zero at
+$r^\ast = \sqrt{1-K_c/K}$, the unlit plateau. A population demanding more coherence than its own
+best night can supply is doomed at $I = 0$.
+
+**The equilibrium carries one bit.** Because $g$ multiplies the entire right-hand side it sets
+the sign of the flow, not its destination: $N^\ast = N_{\max}$ when $g>0$ and $N^\ast = 0$ when
+$g<0$, independently of $|g|$. A plot of equilibrium population against light intensity is a step
+function. **All the content is in the transient**, so the observable reported below is the time
+to collapse, not the final population. That was forced by the algebra, not chosen for looks.
+
+**The collapse time, exactly.** Setting $N(t) = fN_{\max}$ in the closed-form logistic and
+solving gives, with $A \equiv N_0/N_{\max}$,
+
+$$|g|\,t_{\mathrm{collapse}} \;=\; C \;\equiv\; \ln\!\left[\frac{A(1-f)}{f(1-A)}\right]
+\qquad\text{(exact; } C = \ln 19 = 2.9444 \text{ here)} .$$
+
+No linearization, no small-$N$ limit. The familiar $\ln(N_0/fN_{\max})$ is its $A \to 0$ limit and
+is $22\%$ low at $A = \tfrac12$. Linearizing $r_\infty(I)$ about $I_c$ then gives the asymptotic
+consequence,
+
+$$t_{\mathrm{collapse}} \simeq
+\frac{2r^\ast K_c\,C}{\alpha\,(1-r^{\ast 2})^{2}}\cdot\frac{1}{I-I_c},$$
+
+the same $(\cdot)^{-1}$ critical slowing, with the same exponent and for the same reason, as
+§7.7's $t_{\mathrm{sync}} \propto 1/(K-K_c)$. Two observables, two timescales, one eigenvalue
+passing through zero.
+
+### 8.3 The yearly map is the logistic solved, not stepped
+
+Euler-stepping the population layer is not merely inaccurate here, it is qualitatively wrong. If
+a step overshoots $N_{\max}$ while $g<0$, both $N$ and $(1-N/N_{\max})$ carry the signs that make
+$\dot N > 0$, so the iteration turns around and **diverges in finite time**: the population blows
+up instead of going extinct. The criterion is exact. An Euler step from inside $[0,N_{\max}]$ is
+$N\left[1+g(1-N/N_{\max})\right]$, and since $0 \le 1-N/N_{\max} \le 1$ the bracket changes sign
+if and only if $|g| > 1$ per step. So the integrator is replaced, not the model:
+
+$$N_{n+1} = \frac{N_{\max}N_n e^{g_n}}{N_{\max}+N_n\!\left(e^{g_n}-1\right)},
+\qquad g_n = \beta + \alpha\langle r\rangle_n,$$
+
+which is the agreed ODE **solved**, maps $[0,N_{\max}]$ into itself for either sign of $g$, and
+admits none of the spurious period-doubling of the discrete logistic. The $e^{g}-1$ is evaluated
+as `expm1` so the small-$|g|$ limit does not lose digits.
+
+Honesty about how much that argument is worth: across every realization in the sweep,
+$g \in [-0.863, +0.264]$, so these runs would not in fact have blown up. But the margin to the
+$|g|>1$ criterion is a factor of $1.16$, not orders of magnitude, and it closes entirely in the
+$N \to \infty$ limit, where the chance floor vanishes, $r \to 0$ at $I_{\max}$, and
+$g \to \beta = -1$ exactly at the boundary. The exact map removes a failure mode the parameters
+sit *close* to, rather than one they were in. Check 14 confirms the criterion by failing &mdash;
+on both accuracy and interval invariance &mdash; when the map is swapped back for Euler.
+
+One more trap worth recording, because it cost a run: $N_0 = N_{\max}$ is a fixed point of the
+logistic for **either** sign of $g$, so starting at carrying capacity gives a population that
+never moves. The runs start at $N_0 = N_{\max}/2$.
+
+| symbol | value | note |
+|---|---|---|
+| $K_c = 2\gamma$ | $0.10472$ rad/s | inherited from extension 1 |
+| $K$ | $2K_c$ (main); $1.5K_c, 2K_c, 3K_c$ | $\hat K = 2$ is extension 1's working point |
+| display window | $2.5$ h | inherited |
+| $N$, seeds | $1000$, $8$ per intensity | chance floor $0.886/\sqrt N = 0.028$ |
+| $I$ | $0 \to 0.98\,I_{\max}$, 20 values | dense near $I_c$ |
+| $r^\ast$ | $1/\sqrt3 = 0.5774$ | **chosen**, to put $I_c$ at exactly $\tfrac12 I_{\max}$ |
+| $\beta$ | $-1.0$ yr$^{-1}$ | one-year e-folding with no display |
+| $\alpha$ | $\sqrt3 = 1.7321$ yr$^{-1}$ | **derived** as $-\beta/r^\ast$, not chosen |
+| $N_{\max}$, $N_0$ | $10^4$, $N_{\max}/2$ | |
+| collapse | $N < 0.05\,N_{\max}$ | over a 300-year run |
+
+Total compute: $18.6$ minutes for all three sweeps.
+
+### 8.4 The phase layer has one effective parameter
+
+![coherence against light](figures/13_coherence_vs_light.png)
+
+$K$ and $I$ enter the phase layer only through the difference $K-I$, so a two-dimensional sweep
+collapses to one dimension. This is a result, not bookkeeping, and panel (b) is the test: three
+couplings, $1.5K_c$, $2K_c$ and $3K_c$, each swept in $I$, fall on one curve.
+
+The sweep contains an exact instance of it. $(K-I)/K_c = 1.500$ occurs **twice** &mdash; once as
+$K = 1.5K_c$ unlit, once as $K = 3K_c$ at half its maximum intensity &mdash; and both give
+$\langle r\rangle = 0.5798$. Check 15 confirms the degeneracy at the level of the drift itself:
+two different $(K,I)$ pairs with the same difference agree to $1.4\times10^{-17}$.
+
+Every one of the 24 points agrees with the closed form to within $0.010$ in $r$, except the
+single near-threshold point at $\hat K = 1.02$, which sits $+0.041$ high for the reason given in
+§8.5.
+
+This was a test that could have failed: a sign error or a mismatched parameterization between the
+two layers would have shown up here as three separate curves. What it buys for interpretation is
+that there is no separate "bright site" and "weakly coupled site" &mdash; reducing coupling by
+habitat fragmentation and reducing it by floodlighting are the same perturbation of this model.
+
+### 8.5 Two finite-$N$ deficits, and they are not the same thing
+
+The residual strip under panel (a) is where the threshold shift comes from, and it contains two
+effects that are tempting to merge and should not be.
+
+**The night average sits below its own plateau**, at all 20 intensities, by $0.5$ to $1.8\%$.
+This one is structural: the average runs over the whole display window and so includes the climb
+out of incoherence, while the plateau is read from the final quarter. Because both come from the
+same realizations the comparison is paired, so it is resolved at every point. **This is extension
+1's $t_{\mathrm{sync}}$ result appearing as a demographic quantity** &mdash; a night that takes
+longer to synchronize has a lower average even though its plateau is unchanged.
+
+**The plateau sits below the closed-form $r_\infty$** at all 15 points with $\hat K > 1.3$,
+averaging $-0.82\%$. This one is an ordinary $\mathcal{O}(N^{-1/2})$ finite-size effect and owes
+nothing to extension 1. It is worth being careful about how it is established: each point's
+deficit is *smaller than that point's own standard error*. What resolves it is that all fifteen
+fall on the same side, which as a sign test is $p \approx 3\times10^{-5}$ &mdash; not any single
+measurement.
+
+**And the sign reverses.** Inside the finite-size critical region the plateau turns sharply
+*above* $r_\infty$: $+11\%$ at $\hat K = 1.05$ and $+48\%$ at $\hat K = 1.02$, where the scaling
+variable $\sqrt N(\hat K-1) = 0.63$ is of order one. This is critical rounding &mdash; $r$ is a
+non-negative quantity whose fluctuations at finite $N$ do not vanish when its mean does &mdash;
+and it is why the conclusions below are drawn away from $I_{\max}$ rather than at it. It also
+resolves what looked like a contradiction between two validation checks: check 13 (noisy,
+$N = 5000$, $\hat K = 1.5$ and $2.0$) finds the ensemble below the continuum, check 16 (noiseless,
+$N = 1000$, three seeds) found it marginally above. They are not in conflict; they sample
+different sides of a crossover, and at three seeds the deficit is in any case smaller than the
+scatter. Check 16 now bounds that offset's magnitude and declines to assert its sign.
+
+### 8.6 The threshold moves, and by about five percent
+
+A threshold shift is a deficit divided by a slope, so both deficits of §8.5 contribute. Following
+the crossing of $r^\ast = 0.5774$ through each curve in turn:
+
+| coherence measure | $I_c / I_{\max}$ | shift |
+|---|---:|---:|
+| closed form $r_\infty$ | $0.5000$ | &mdash; |
+| measured plateau $\hat r_\infty$ | $0.4864$ | $-0.0136$ |
+| night average $\langle r\rangle$ | $0.4746$ | $-0.0254$ |
+
+So the measured collapse threshold lands **below** the closed form, by $0.025\,I_{\max}$ or
+$5.1\%$ of $I_c$, and the two causes are close to equal: $54\%$ finite-$N$ plateau deficit,
+$46\%$ night averaging. Feeding the model a realistic night rather than an idealized plateau
+makes the population fail *earlier* than the algebra predicts, so the closed-form $I_c$ is an
+optimistic bound.
+
+The direction matters and would have been reported either way. Extension 1 predicts a downward
+shift; had it come out upward, the two-layer model would have been inconsistent with extension 1
+and that is what the result would have said.
+
+The lethal window widens accordingly, from $0.500\,I_{\max}$ to $0.525\,I_{\max}$. Throughout it
+the swarm is nowhere near undetectable: the night average at the measured $I_c$ is $0.577$,
+**twenty times** the chance floor of $0.028$, and even at $0.98\,I_{\max}$ it is still $7.3$
+times the floor.
+
+### 8.7 The population is binary; the transient is not
+
+![population trajectories](figures/14_population_trajectories.png)
+
+| $I/I_{\max}$ | $\langle r\rangle$ | $g$ (yr$^{-1}$) | collapse | predicted $C/\lvert g\rvert$ |
+|---:|---:|---:|---:|---:|
+| 0.00 | 0.6999 | $+0.2122$ | &mdash; | &mdash; |
+| 0.30 | 0.6340 | $+0.0981$ | &mdash; | &mdash; |
+| 0.45 | 0.5867 | $+0.0163$ | &mdash; | &mdash; |
+| 0.49 | 0.5711 | $-0.0109$ | 271 yr | 270 yr |
+| 0.53 | 0.5548 | $-0.0390$ | 76 yr | 75 yr |
+| 0.60 | 0.5235 | $-0.0932$ | 32 yr | 32 yr |
+| 0.80 | 0.3895 | $-0.3253$ | 10 yr | 9 yr |
+
+The curves do not settle anywhere intermediate &mdash; that is the binary equilibrium, visible.
+What justifies plotting the transient at all is the fourth row: an intensity only $2\%$ past the
+measured threshold takes **271 years** to resolve its fate, five times any conservation planning
+horizon. The binary equilibrium is reached only in principle.
+
+One step of the map is taken to be one generation and one generation to be one year;
+*Photinus carolinus* larval development takes about two. Every time above should therefore be
+read as a lower bound on calendar time, by roughly a factor of two. It moves no threshold,
+because thresholds depend on the sign of $g$ and not its size.
+
+Across all 20 intensities, 8 seeds and 300 years, every $N_n$ stayed inside $[0, N_{\max}]$.
+
+### 8.8 Collapse time: an exact law, and an asymptotic one that does not quite hold
+
+![years to collapse](figures/15_years_to_collapse.png)
+
+Panel (b) is the sharp test, and it uses all 82 collapsing realizations rather than only the
+intensities where every seed is doomed. The prediction $|g|\,t = C = 2.9444$ carries no
+asymptotics at all, so there is nothing to excuse:
+
+| | $|g|\,t$ | vs. $C = 2.9444$ |
+|---|---:|---:|
+| raw, 82 realizations | $3.0690 \pm 0.1469$ | $+4.23\%$ |
+| whole-year rounding predicts | | $+4.43\%$ |
+| after subtracting half a step | $2.9386$ | $-0.20\%$ |
+
+The residual is not a tolerance, it is a **bracket**. The map records collapse at the first whole
+year past the true crossing, so $t$ is late by between zero and one step and $|g|t$ must lie in
+$[C,\,C+|g|]$. All 82 runs do, and their position within the bracket spans $0.008$ to $0.991$
+with mean $0.478$ &mdash; uniform, as rounding requires. The shaded wedge in panel (b) is that
+prediction, not a fit.
+
+Panel (a) is the asymptotic law, and it is the weaker of the two. The fitted log&ndash;log slope
+is $-1.32$ against the closed-form $I_c$ and $-1.48$ against the measured one, where
+$(I-I_c)^{-1}$ predicts $-1$. **The exponent is not recovered, and the reason is locatable.** The
+intensities at which all eight seeds collapse &mdash; the only ones where the median is over a
+complete sample &mdash; lie far from $I_c$, and out there the curvature of $r_\infty(I)$, which
+approaches $I_{\max}$ like a square root, steepens the decline past the linear term. Panel (b) is
+what licenses that attribution: the population layer is exact to $0.2\%$, so the discrepancy
+belongs to the linearization of the phase layer and not to the demography.
+
+The hollow markers are the near-threshold intensities where only some seeds collapse. There the
+median is taken over the unluckiest draws only and is biased downward, so those points are
+excluded from the fit &mdash; but shown, because the bias is itself the story: at the edge of the
+window a population's fate is set by its own fluctuations rather than by the light level.
+
+### 8.9 The window where synchrony and survival disagree
+
+![the persistence window](figures/16_persistence_window.png)
+
+This is the result the extension exists to produce. The plane is light intensity against the
+persistence threshold $r^\ast$; the black curve is $I_c(r^\ast)$ from the algebra, the orange
+curve is the same boundary measured from simulated nights, and everything between the boundary
+and $I_{\max}$ is the window.
+
+The simulated boundary lies to the **left** of the analytic one over most of the plane &mdash; at
+17 of the 23 rows where the analytic boundary is inside the grid, which is every
+$r^\ast \gtrsim 0.30$ &mdash; and the offset is not constant: it deepens from $-0.022\,I_{\max}$
+at $r^\ast = 0.45$ to $-0.039\,I_{\max}$ at $r^\ast = 0.70$. At small $r^\ast$ it reverses, to at
+most $+0.015\,I_{\max}$. That reversal is not noise and not a separate finding: a boundary at
+small $r^\ast$ is crossed close to $I_{\max}$, which is exactly where the critical rounding of
+§8.5 lifts measured coherence above $r_\infty$. One mechanism, visible twice.
+
+The boundary reaches $I = 0$ at $r^\ast = \sqrt{1-K_c/K} = 0.707$ in closed form and at $0.700$
+in simulation &mdash; which is simply the unlit night average. Above that, no light level permits
+persistence.
+
+What the figure is for is the sentence it supports. **Inside the window, the one observable a
+field survey can cheaply collect &mdash; is the display synchronous? &mdash; returns the healthy
+answer while the population declines.** A swarm observed to flash in unison is consistent with a
+population on its way out, and the gap formula says how far wrong that cheap observable can be.
+
+### 8.10 What this extension does not model
+
+**The binary equilibrium is a property of the model, not of fireflies.** Real populations settle
+at reduced densities; $g$ multiplying the whole logistic cannot select an interior equilibrium.
+Producing one would need light to enter $N_{\max}$ as well as $g$, or a density dependence in $g$
+itself.
+
+**There is no $N \to r$ feedback.** A declining population should find synchrony harder, which
+would accelerate the collapse; here $r$ is independent of $N$. The justification is extension 1's
+own measurements rather than an assertion. In the mean-field limit $r_\infty$ is $N$-independent
+altogether &mdash; $N$ enters extension 1 through $t_{\mathrm{sync}}$ and the duty cycle, not the
+plateau. Coherence stays resolvable above the chance floor for $N \gtrsim (0.886/r^\ast)^2
+\approx 2$. And §7.5 measured a duty cycle $\ge 0.99$ for $N \ge 50$, so intermittency &mdash;
+the mechanism by which a small swarm would actually lose coherence &mdash; does not switch on
+until the population is two orders of magnitude below $N_{\max}$.
+
+The limit is that the decoupling fails in precisely the regime the model has already declared
+collapsed. Below $N \approx 50$ the feedback would be real, so the *final* approach to extinction
+is faster than §8.7 shows, while $I_c$ &mdash; which is set at $N \approx N_{\max}$, where the
+decoupling is excellent &mdash; is unaffected. The omission biases collapse times long and leaves
+the thresholds alone, which is the direction a conservative model should err in.
+
+**Light is a rate, not a habitat.** $I$ enters only through $g$; $N_{\max}$ is independent of
+light. That is defensible for a light source that degrades signalling without removing habitat,
+and wrong for development that does both.
+
+**Identifiability.** Only $r^\ast = -\beta/\alpha$ affects any threshold, so a field programme
+could estimate $r^\ast$ from the intensity at which populations begin to decline without ever
+separating $\alpha$ from $\beta$. Separating them needs a *rate* &mdash; how fast a declining
+population declines &mdash; which is the quantity most sensitive to the one-year-per-generation
+approximation.
+
+**What extension 2 inherits, and what it does not.** It takes $\hat K$ as its single phase-layer
+parameter and $r_\infty(\hat K)$ as its closed form, and it takes extension 1's
+$t_{\mathrm{sync}}$ result in the form of the night-average deficit. It does *not* inherit the
+noise channel as a separate mechanism, which was folded into $I$, nor the moment hierarchy, which
+it never needs because its phase layer is noiseless by construction. The hierarchy would be
+needed the moment one wanted the true plateau under noise instead of the conservative substitute
+&mdash; which is the cleanest single improvement available here, and would narrow the window
+rather than widen it.
+
+---
+
+## 9. Environment hazard: activate the environment
 
 Worth recording, because it stopped the project running at all, cost real time, and was
 **misdiagnosed twice before the actual cause turned up**.
@@ -782,7 +1156,7 @@ the validator measures the resulting sampling error at $6.4\times10^{-13}$ rad.
 
 ---
 
-## 9. Figures
+## 10. Figures
 
 Rendered output is tracked in [`figures/`](figures/), copied there from Manim's scratch
 directory by [`make_figures.py`](make_figures.py) under stable filenames:
@@ -825,9 +1199,25 @@ python plot_sync_time.py --show
 | `11_alan_threshold` | sync time vs. artificial-light intensity, against the length of the night |
 | `12_hierarchy` | the moment spectrum against $I_n/I_0$, and the noisy transition curve |
 
+Figures 13&ndash;16 belong to extension 2 (&sect;8) and are written by
+[`plot_population.py`](plot_population.py), which imports the palette and the save
+helper from `plot_sync_time.py` so the two extensions' figures are one visual
+system. They also regenerate from a cache without a re-solve:
+
+```bash
+python plot_population.py
+```
+
+| figure | content |
+|---|---|
+| `13_coherence_vs_light` | night-averaged and plateau coherence vs. $I$, with $r^\ast$, $I_c$ and $I_{\max}$ marked; and the $K-I$ collapse across three couplings |
+| `14_population_trajectories` | $N_n$ vs. year for a ladder of intensities, under the exact yearly logistic map |
+| `15_years_to_collapse` | median years to collapse vs. $I - I_c$, log&ndash;log, against the predicted $(I-I_c)^{-1}$ |
+| `16_persistence_window` | the $(I, r^\ast)$ plane: where synchrony survives the light and the population does not |
+
 ---
 
-## 10. Limitations and future directions
+## 11. Limitations and future directions
 
 **What this project establishes.** The Ott–Antonsen reduction and its closed-form steady state,
 verified numerically; the $\mathcal{O}(N)$ mean-field identity, verified exactly; the Lorentzian
@@ -855,7 +1245,7 @@ Open directions, roughly in order of how much they would add:
 
 ---
 
-## 11. References
+## 12. References
 
 All sources are in [`KuramotoReferences.bib`](KuramotoReferences.bib). The ones this document
 leans on most:

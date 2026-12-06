@@ -203,7 +203,56 @@ Part A and Part B integrate particles; the hierarchy integrates a density. They 
 | 1.0 | 2.0 | 0.76211 | 0.76789 | 7.53e-03 |
 | 0.5 | 1.5 | 0.61863 | 0.62627 | 1.22e-02 |
 
-The residual is the expected $\mathcal{O}(1/N)$ finite-size offset: a finite ensemble carries the $0.886/\sqrt N$ chance coherence in quadrature on top of the mean-field value, so it sits slightly above it.
+The residual is a finite-size offset of order $N^{-1/2}$ with two competing sources. Sampling $r$ from $N$ oscillators biases it upward, by the $0.886/\sqrt N$ chance coherence in quadrature; but a finite draw from a Lorentzian has a heavy-tailed empirical spread that is usually wider than $\gamma$, which biases it down. Measured, the second wins by about one percent, so the ensemble sits slightly *below* the continuum value rather than above it.
+
+
+### 14. The yearly map is the logistic solved exactly
+
+The population layer advances one year with the closed-form solution of $\dot N = gN(1-N/N_{\max})$,
+
+$$N_{n+1} = \frac{N_{\max} N_n e^{g}}{N_{\max} + N_n (e^{g}-1)},$$
+
+rather than with an Euler step. Checked against `solve_ivp` at $\texttt{rtol}=10^{-12}$ on the domain where the ODE still has a solution at $t=1$:
+
+| quantity | worst over the grid |
+|---|---|
+| relative error vs. the ODE | $3.8e-12$ |
+| relative error vs. the linear limit as $g \to 0$ | $2.9e-16$ |
+| $[0, N_{\max}]$ invariant, either sign of $g$ | yes |
+
+The invariance row is the one worth having. For $g<0$ and $N>N_{\max}$ both factors of $gN(1-N/N_{\max})$ are negative, so $\dot N>0$ and the solution diverges in finite time; the exact map reproduces that where it is real and never leaves the interval where it is not. An Euler step has no such guarantee &mdash; it sends $N$ negative from inside the interval once $|g| \gtrsim 1.4$, and this model runs at $g \in [-1, 0.73]$.
+
+
+### 15. The light thresholds satisfy their defining equations
+
+$I_c$ and $I_{\max}$ are derived by hand, so they are checked against the conditions they come from rather than against a number: at $I_c$ the closed-form coherence equals $r^\ast$ exactly, at $I_{\max}$ it is zero, the gap matches $K_c r^{\ast 2}/(1-r^{\ast 2})$, and $\hat K(I_c) = 1/(1-r^{\ast 2})$. Worst over 25 combinations of $K$ and $r^\ast$:
+
+| $K/K_c$ | $r^\ast$ | $I_c/I_{\max}$ | worst identity error |
+|---|---|---|---|
+| 1.2 | 0.2000 | 0.7917 | 8.3e-17 |
+| 1.5 | 0.2000 | 0.9167 | 8.3e-17 |
+| 2.0 | 0.2000 | 0.9583 | 8.3e-17 |
+| 3.0 | 0.2000 | 0.9792 | 4.7e-16 |
+| 5.0 | 0.2000 | 0.9896 | 4.7e-16 |
+
+$I_c < I_{\max}$ in every case, which is the window the extension is about. The drift also depends on $K$ and $I$ only through $K-I$, to $1.4e-17$ &mdash; so the two-parameter sweep really is one-dimensional.
+
+
+### 16. The simulated collapse meets the closed-form threshold
+
+The population layer is fed a simulated night; the threshold it is compared against is algebra. At $K = 2K_c$ the closed form puts the sign change of $g$ at $I/I_{\max} = 0.500$:
+
+| $I/I_{\max}$ | closed-form $r_\infty$ | simulated plateau | night average | $g$ (yr$^{-1}$) |
+|---|---|---|---|---|
+| 0.40 | 0.6124 | 0.6132 | 0.6095 | +0.0557 |
+| 0.50 | 0.5774 | 0.5796 | 0.5757 | -0.0029 |
+| 0.60 | 0.5345 | 0.5389 | 0.5347 | -0.0739 |
+
+Two finite-$N$ effects separate the two sides, and they are reported separately because only one of them has a sign that three seeds can resolve. The **night average** sits below the **plateau** at all three intensities, and must: the average runs over the whole display window and so includes the climb out of incoherence, while the plateau is taken from the final quarter. Because both come from the same realizations the comparison is paired, and it holds at every one of the twenty intensities of &sect;8. That gap is the mechanism by which extension 1's $t_{\mathrm{sync}}$ becomes a demographic cost.
+
+The **plateau's own** offset from $r_\infty$ is a different animal: an $\mathcal{O}(N^{-1/2})$ finite-size effect whose sign changes with distance from threshold. In the sweep of &sect;8 it is negative at all fifteen points with $\hat K > 1.3$, averaging $-0.8\%$ &mdash; established by the consistency of the fifteen and not by any one of them, since each point's deficit is smaller than its own standard error &mdash; and turns sharply positive inside the finite-size critical region near $I_{\max}$, reaching $+48\%$ at $\hat K = 1.02$ where $\sqrt N(\hat K - 1) = 0.63$. At the three seeds used here it is within scatter of zero, so this check bounds its magnitude and does not assert its sign.
+
+The check that the two layers are wired together correctly is the crossing: interpolating $g$ through the three points puts it at $I/I_{\max} = 0.486$ against the closed form's 0.500. The eight-seed sweep of &sect;8 resolves the same shift as $-0.025\,I_{\max}$, of which about half is the night-averaging gap above and about half the plateau deficit.
 
 
 **Result: all checks passed.**

@@ -51,7 +51,7 @@ conda activate kuramoto_project_env
 > If that kills Python, the environment is not activated. (`MKL_THREADING_LAYER=SEQUENTIAL` works
 > around it; activating properly is the real fix.) Full write-up, including why this was
 > misdiagnosed as a Python 3.14 problem, in
-> [`RESULTS.md`](RESULTS.md#8-environment-hazard-activate-the-environment).
+> [`RESULTS.md`](RESULTS.md#9-environment-hazard-activate-the-environment).
 
 Then run any script from your terminal:
 
@@ -156,7 +156,7 @@ manim -pqh kuramoto_led_firesync_bifur.py PRCShapeComparison
 
 ---
 
-## Extension: How Long Does Synchronization Take?
+## Extension 1: How Long Does Synchronization Take?
 
 Simulations 1&ndash;5 ask *whether* a population synchronizes. This extension asks *how long it takes*, and what artificial light at night does to that time. It is plotted rather than animated &mdash; the results are quantitative (error bars, log axes, fitted slopes) and the figures are wanted as vector PDFs, so `matplotlib` writes them straight into `figures/` and `make_figures.py` is not involved.
 
@@ -179,7 +179,31 @@ python plot_sync_time.py --show
 ```
 Each script also runs standalone for a quick look: `python sync_time.py` prints the parameter set, `python sync_time.py --time` times one run of each part, and `python noisy_mean_field.py --demo` prints the hierarchy against its exact benchmark. `--quick` gives `--compute` a coarse grid for a smoke test.
 
-The mathematics, the measured numbers and the discussion are in [`RESULTS.md`](RESULTS.md#7-extension-how-long-synchronization-takes).
+The mathematics, the measured numbers and the discussion are in [`RESULTS.md`](RESULTS.md#7-extension-1-how-long-synchronization-takes).
+
+---
+
+## Extension 2: Coherence As A Demographic Rate
+
+Extension 1 asks *how long* a swarm takes to synchronize. It never asks what being late or weak **costs**. This extension makes coherence a rate: if finding a mate depends on a coherent display, then `r` is a per-capita birth rate, and the question becomes whether the population still exists in thirty years. It is deliberately smaller than extension 1 &mdash; no new closure, no new solver, no stochastic layer.
+
+* **The two layers:**
+  * **Phase**, on the scale of a night. Extension 1's integrator with light entering as a coupling loss, $\dot\Theta_i = \omega_i + (K-I)r\sin(\psi-\Theta_i)$, run over one 2.5-hour display window per intensity. The night-averaged coherence is the only thing that crosses between the layers.
+  * **Population**, on the scale of a generation. Logistic growth whose per-capita rate is last season's coherence, $g(r) = \beta + \alpha r$ with $\alpha > 0$ and $\beta < 0$.
+* **The headline:** the two thresholds are not the same. Synchrony disappears at $I_{\max} = K - K_c$; the population collapses at $I_c = K - K_c/(1 - r^{*2})$, and the gap $K_c r^{*2}/(1-r^{*2})$ is strictly positive for *every* admissible choice of the constants. There is always a band of light intensity in which the display is still visibly synchronous and the population is going extinct. Simulating real nights rather than idealized plateaux widens that band by a further 5%.
+* **One effective parameter.** $K$ and $I$ enter the phase layer only through $K - I$, so a two-dimensional sweep collapses to one dimension. Three couplings are run to demonstrate it rather than to assume it.
+* **The yearly map is the logistic solved, not Euler-stepped.** This is not fastidiousness: an Euler step from inside $[0, N_{\max}]$ leaves the interval exactly when $|g| > 1$, and with $g < 0$ beyond $N_{\max}$ the population *diverges in finite time* instead of going extinct. The runs here reach $|g| = 0.86$, so the margin is 16%, and the exact map removes the failure mode entirely while leaving the model untouched.
+* **How to run:**
+```bash
+# compute all three sweeps once and cache them (~19 min, timed on completion)
+python population_model.py --compute
+
+# render figures 13-16 straight into figures/, from the cache
+python plot_population.py
+```
+`python population_model.py` alone prints the parameter set and the closed-form thresholds, `--demo` runs a single intensity end to end, and `--quick` gives `--compute` a coarse grid for a smoke test.
+
+The mathematics, the measured numbers and the discussion are in [`RESULTS.md`](RESULTS.md#8-extension-2-coherence-as-a-demographic-rate).
 
 ---
 
@@ -191,9 +215,11 @@ The animations are only worth as much as the numerics behind them, so the solver
 python validate_closed_form.py
 ```
 
-Thirteen checks, each against an exact result. The first five cover simulations 1&ndash;5: the swept order parameter against the closed form $r_\infty = \sqrt{1 - 2\gamma/K}$, the $\mathcal{O}(N)$ mean-field shortcut against the brute-force $\mathcal{O}(N^2)$ double sum, the two duplicated copies of the solver against each other, the Gaussian threshold formula, and the grid resampling. The remaining eight cover the extension: the exact Bernoulli transient, the synchronization criterion recovering its own closed-form answer when fed an exact trajectory, the constructed initial condition, the noisy hierarchy against the von Mises stationary state *mode by mode*, discretization convergence and the frequency quadrature, the stochastic integrator against $\mathrm{Var}(\theta) = 2Dt$, and the finite-$N$ ensemble against the infinite-$N$ hierarchy.
+Sixteen checks, each against an exact result. The first five cover simulations 1&ndash;5: the swept order parameter against the closed form $r_\infty = \sqrt{1 - 2\gamma/K}$, the $\mathcal{O}(N)$ mean-field shortcut against the brute-force $\mathcal{O}(N^2)$ double sum, the two duplicated copies of the solver against each other, the Gaussian threshold formula, and the grid resampling. Checks 6&ndash;13 cover extension 1: the exact Bernoulli transient, the synchronization criterion recovering its own closed-form answer when fed an exact trajectory, the constructed initial condition, the noisy hierarchy against the von Mises stationary state *mode by mode*, discretization convergence and the frequency quadrature, the stochastic integrator against $\mathrm{Var}(\theta) = 2Dt$, and the finite-$N$ ensemble against the infinite-$N$ hierarchy.
 
-That last one is the only check that compares two independent codepaths with *each other* rather than against a formula, which makes it the one that would catch the two halves of the study disagreeing about what $\hat K$ or $D$ mean.
+Checks 14&ndash;16 cover extension 2: the yearly map against `solve_ivp` on the same ODE, including that it keeps $N$ inside $[0, N_{\max}]$ for *either* sign of $g$; the threshold identities and the exactness of the $K-I$ degeneracy; and the simulated collapse threshold against the closed-form $I_c$.
+
+Checks 13 and 16 are the only ones that compare two independent codepaths with *each other* rather than against a formula, which makes them the ones that would catch the two halves of the study disagreeing about what $\hat K$ or $D$ mean, or the two layers of extension 2 disagreeing about $K - I$. Check 14 was verified to be load-bearing rather than assumed: swapping the exact map back for an Euler step makes it fail on both of its criteria.
 
 It exits nonzero if any tolerance is breached, and writes its results table to `data/validation_table.md`. The table and a discussion of where the numerics *do* deviate (right at the critical point) are in [`RESULTS.md`](RESULTS.md).
 

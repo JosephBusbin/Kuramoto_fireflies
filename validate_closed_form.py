@@ -52,6 +52,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy.integrate import solve_ivp
 
 # Import from the scene modules on purpose: the point is to validate the code the
 # animations actually run, not a second re-implementation that could agree with
@@ -63,6 +64,7 @@ import kuramoto_ord_par_sim as sim_ord_par
 # Extension 1. These two import no Manim, so they are cheap; the checks below are what
 # makes their duplication of the mean-field right-hand side a tested invariant.
 import noisy_mean_field as nmf
+import population_model as pm
 import sync_time as st
 
 # Tolerances. The near-threshold window is deliberately loose and is reported
@@ -910,9 +912,294 @@ def check_finite_meets_infinite() -> tuple[bool, list[str], list[str]]:
                      f"{rel:.2e} |")
     table.append("")
     table.append(
-        "The residual is the expected $\\mathcal{O}(1/N)$ finite-size offset: a finite "
-        "ensemble carries the $0.886/\\sqrt N$ chance coherence in quadrature on top of "
-        "the mean-field value, so it sits slightly above it.\n"
+        "The residual is a finite-size offset of order $N^{-1/2}$ with two competing "
+        "sources. Sampling $r$ from $N$ oscillators biases it upward, by the "
+        "$0.886/\\sqrt N$ chance coherence in quadrature; but a finite draw from a "
+        "Lorentzian has a heavy-tailed empirical spread that is usually wider than "
+        "$\\gamma$, which biases it down. Measured, the second wins by about one "
+        "percent, so the ensemble sits slightly *below* the continuum value rather "
+        "than above it.\n"
+    )
+    return passed, lines, table
+
+
+def check_logistic_year_exact() -> tuple[bool, list[str], list[str]]:
+    """The yearly map is the logistic solved, not Euler-stepped.
+
+    Three things at once: that the map reproduces the ODE to solver tolerance, that
+    the g -> 0 limit comes out as "nothing happens" rather than as a cancellation, and
+    that [0, N_max] is invariant for EITHER sign of g. The last is the one with teeth:
+    for g < 0 and N > N_max the logistic genuinely diverges in finite time, so an
+    integrator that can leave the interval can manufacture a divergence from a
+    trajectory that has none.
+    """
+    lines: list[str] = []
+    table: list[str] = []
+    n_max = 100.0
+
+    worst_exact = 0.0
+    arg_worst = (0.0, 0.0)
+    compared = 0
+    for g in (-3.0, -1.0, -0.2, 0.0, 0.2, 1.0, 3.0):
+        for n0 in (0.01, 1.0, 25.0, 50.0, 99.0, 100.0, 150.0, 300.0):
+            # Skip the cases where the ODE has no solution at t = 1 because it has
+            # already blown up: there is nothing there to compare against.
+            if n0 > n_max and g < 0.0:
+                if np.log(1.0 - n_max / n0) / g <= 1.0:
+                    continue
+            solution = solve_ivp(
+                lambda _t, y, rate=g: rate * y * (1.0 - y / n_max),
+                (0.0, 1.0), [n0], method="RK45", rtol=1e-12, atol=1e-14,
+            )
+            reference = float(solution.y[0, -1])
+            err = abs(float(pm.logistic_year(n0, g, n_max)) - reference)
+            err /= max(abs(reference), 1.0)
+            compared += 1
+            if err > worst_exact:
+                worst_exact, arg_worst = err, (g, n0)
+
+    # The g -> 0 limit. The population does NOT stand still for small g -- it moves by
+    # g*N*(1 - N/N_max) to first order -- so the thing to check is that the map
+    # reproduces that, which is where a naive (exp(g) - 1) loses its significant
+    # digits to cancellation. The O(g^2) term is below 1e-16 relative at g = 1e-8.
+    worst_limit = 0.0
+    for n0 in (0.5, 37.0, 99.5):
+        for g in (0.0, 1e-14, 1e-12, 1e-10, 1e-8):
+            linear = n0 + g * n0 * (1.0 - n0 / n_max)
+            worst_limit = max(worst_limit,
+                              abs(float(pm.logistic_year(n0, g, n_max)) - linear)
+                              / max(abs(linear), 1.0))
+
+    escaped = []
+    for g in (-2.0, -1.0, -0.5, 0.5, 1.0, 2.0):
+        state = np.array([1e-9, 1.0, 50.0, 99.999, n_max])
+        for _ in range(500):
+            state = pm.logistic_year(state, g, n_max)
+            if (np.any(~np.isfinite(state)) or np.any(state < -1e-12)
+                    or np.any(state > n_max * (1.0 + 1e-12))):
+                escaped.append(g)
+                break
+    invariant = not escaped
+
+    passed = (worst_exact <= 1e-9 and worst_limit <= 1e-9 and invariant)
+    lines.append(f"  worst rel. error vs solve_ivp over {compared} cases = "
+                 f"{worst_exact:.2e} at g={arg_worst[0]}, N0={arg_worst[1]}")
+    lines.append(f"  worst rel. error vs the linear limit as g -> 0    = "
+                 f"{worst_limit:.2e}")
+    lines.append(f"  [0, N_max] invariant for both signs of g: "
+                 f"{'yes' if invariant else 'NO, escaped at g=' + str(escaped)}")
+    lines.append(f"  (tol 1e-9) {'OK' if passed else 'FAIL'}")
+
+    table.append("### 14. The yearly map is the logistic solved exactly\n")
+    table.append(
+        "The population layer advances one year with the closed-form solution of "
+        "$\\dot N = gN(1-N/N_{\\max})$,\n\n"
+        "$$N_{n+1} = \\frac{N_{\\max} N_n e^{g}}{N_{\\max} + N_n (e^{g}-1)},$$\n\n"
+        "rather than with an Euler step. Checked against `solve_ivp` at "
+        "$\\texttt{rtol}=10^{-12}$ on the domain where the ODE still has a solution "
+        "at $t=1$:\n"
+    )
+    table.append("| quantity | worst over the grid |")
+    table.append("|---|---|")
+    table.append(f"| relative error vs. the ODE | ${worst_exact:.1e}$ |")
+    table.append(f"| relative error vs. the linear limit as $g \\to 0$ | "
+                 f"${worst_limit:.1e}$ |")
+    table.append(f"| $[0, N_{{\\max}}]$ invariant, either sign of $g$ | "
+                 f"{'yes' if invariant else 'NO'} |")
+    table.append("")
+    table.append(
+        "The invariance row is the one worth having. For $g<0$ and $N>N_{\\max}$ both "
+        "factors of $gN(1-N/N_{\\max})$ are negative, so $\\dot N>0$ and the solution "
+        "diverges in finite time; the exact map reproduces that where it is real and "
+        "never leaves the interval where it is not. An Euler step has no such "
+        "guarantee &mdash; it sends $N$ negative from inside the interval once "
+        "$|g| \\gtrsim 1.4$, and this model runs at $g \\in [-1, 0.73]$.\n"
+    )
+    return passed, lines, table
+
+
+def check_threshold_algebra() -> tuple[bool, list[str], list[str]]:
+    """The closed-form light thresholds satisfy the equations that define them.
+
+    I_c was derived by hand from r_inf > r*, so the risk worth guarding is a sign or
+    a rearrangement, not a numerical one. Each identity below is exact, and each one
+    fails loudly if the algebra moved.
+    """
+    lines: list[str] = []
+    table: list[str] = []
+    rows = []
+    worst = 0.0
+
+    for k_over_kc in (1.2, 1.5, 2.0, 3.0, 5.0):
+        for r_star in (0.2, 0.4, pm.R_STAR, 0.7, 0.85):
+            k = k_over_kc * pm.K_CRITICAL
+            i_c = pm.critical_intensity(k, pm.K_CRITICAL, r_star)
+            i_max = pm.max_intensity(k, pm.K_CRITICAL)
+            # At I_c the closed-form coherence is exactly the persistence threshold;
+            # at I_max it is exactly zero; and the gap has its own formula.
+            e_star = abs(st.r_infinity((k - i_c) / pm.K_CRITICAL) - r_star)
+            e_zero = abs(st.r_infinity((k - i_max) / pm.K_CRITICAL))
+            e_gap = abs((i_max - i_c)
+                        - pm.intensity_gap(pm.K_CRITICAL, r_star))
+            e_khat = abs(pm.k_hat_of_intensity(i_c, k, pm.K_CRITICAL)
+                         - 1.0 / (1.0 - r_star**2))
+            worst = max(worst, e_star, e_zero, e_gap, e_khat)
+            rows.append((k_over_kc, r_star, i_c / i_max,
+                         max(e_star, e_zero, e_gap, e_khat)))
+
+    # The phase layer must see K and I only through their difference. Any
+    # reparameterisation that broke that would change these drifts.
+    rng = np.random.default_rng(20261206)
+    theta = rng.uniform(-np.pi, np.pi, 400)
+    omega = rng.standard_cauchy(400) * st.GAMMA
+    degeneracy = 0.0
+    for split in (0.0, 0.17, 0.4, 0.73):
+        k_eff = 1.3 * pm.K_CRITICAL
+        k_big = k_eff + split
+        drift_a = st.mean_field_drift(theta, omega, k_big - split)
+        drift_b = st.mean_field_drift(theta, omega, k_eff)
+        degeneracy = max(degeneracy, float(np.max(np.abs(drift_a - drift_b))))
+
+    ordered = all(pm.critical_intensity(k * pm.K_CRITICAL, pm.K_CRITICAL, rs)
+                  < pm.max_intensity(k * pm.K_CRITICAL, pm.K_CRITICAL)
+                  for k in (1.2, 2.0, 5.0) for rs in (0.2, pm.R_STAR, 0.85))
+
+    passed = worst <= 1e-12 and degeneracy <= 1e-12 and ordered
+    lines.append(f"  worst error in the threshold identities = {worst:.2e}")
+    lines.append(f"  worst |drift(K,I) - drift(K-I)|          = {degeneracy:.2e}")
+    lines.append(f"  I_c < I_max at every (K, r*) tried: {'yes' if ordered else 'NO'}")
+    lines.append(f"  (tol 1e-12) {'OK' if passed else 'FAIL'}")
+
+    table.append("### 15. The light thresholds satisfy their defining equations\n")
+    table.append(
+        "$I_c$ and $I_{\\max}$ are derived by hand, so they are checked against the "
+        "conditions they come from rather than against a number: at $I_c$ the "
+        "closed-form coherence equals $r^\\ast$ exactly, at $I_{\\max}$ it is zero, "
+        "the gap matches $K_c r^{\\ast 2}/(1-r^{\\ast 2})$, and "
+        "$\\hat K(I_c) = 1/(1-r^{\\ast 2})$. Worst over "
+        f"{len(rows)} combinations of $K$ and $r^\\ast$:\n"
+    )
+    table.append("| $K/K_c$ | $r^\\ast$ | $I_c/I_{\\max}$ | worst identity error |")
+    table.append("|---|---|---|---|")
+    for k_over_kc, r_star, ratio, err in rows[::5]:
+        table.append(f"| {k_over_kc} | {r_star:.4f} | {ratio:.4f} | {err:.1e} |")
+    table.append("")
+    table.append(
+        f"$I_c < I_{{\\max}}$ in every case, which is the window the extension is "
+        f"about. The drift also depends on $K$ and $I$ only through $K-I$, to "
+        f"${degeneracy:.1e}$ &mdash; so the two-parameter sweep really is "
+        f"one-dimensional.\n"
+    )
+    return passed, lines, table
+
+
+def check_population_meets_phase() -> tuple[bool, list[str], list[str]]:
+    """The simulated collapse sits where the algebra says, up to the finite-N offset.
+
+    The extension-2 counterpart of check 13: one side is a particle simulation of a
+    night, the other is the closed form, and they may differ only by effects that can
+    be named and bounded. Two of them sit here, and they are not the same kind of
+    thing. The night average falls below its own plateau because the night includes
+    the climb out of incoherence -- a paired comparison on the same realizations, so
+    it is resolved at any seed count. The plateau's own offset from the continuum
+    r_infinity is a finite-N effect of order N^(-1/2) whose sign depends on distance
+    from threshold, and which at three seeds is smaller than the seed scatter; this
+    check therefore bounds its size and does not assert its sign.
+    """
+    lines: list[str] = []
+    table: list[str] = []
+    k = pm.K_MAIN
+    i_max = pm.max_intensity(k)
+    i_c = pm.critical_intensity(k)
+
+    ratios = (0.40, 0.50, 0.60)
+    rows = []
+    worst_offset = 0.0
+    for ratio in ratios:
+        k_eff = k - ratio * i_max
+        r_bar, r_tail = pm.coherence_over_seeds(k_eff, seeds=3, n=1000, seed0=314)
+        r_inf = st.r_infinity(k_eff / pm.K_CRITICAL)
+        rows.append((ratio, r_inf, float(r_tail.mean()), float(r_bar.mean()),
+                     float(pm.per_capita_rate(r_bar.mean()))))
+        worst_offset = max(worst_offset, abs(float(r_tail.mean()) - r_inf) / r_inf)
+
+    g_at = {ratio: g for ratio, _, _, _, g in rows}
+    analytic_ratio = i_c / i_max
+    sign_change_bracketed = g_at[0.40] > 0.0 > g_at[0.60]
+
+    # Where g changes sign, by interpolation between the bracketing points. This is
+    # the same quantity as the strict inequality it replaces, but read off the slope
+    # rather than off one marginal point, so three-seed scatter moves it a little
+    # instead of flipping it.
+    span = g_at[0.40] - g_at[0.60]
+    crossing = (0.40 + 0.20 * g_at[0.40] / span if span > 0.0 else float("nan"))
+    crossing_ok = abs(crossing - analytic_ratio) <= 0.06
+
+    # The structural one: the night average must sit below the plateau, because the
+    # average includes the transient and the plateau does not. Same runs, so this is
+    # paired and carries no seed-scatter excuse.
+    night_below = all(r_bar < r_tail for _, _, r_tail, r_bar, _ in rows)
+
+    passed = (sign_change_bracketed and crossing_ok and night_below
+              and worst_offset <= 0.12)
+    for ratio, r_inf, r_tail, r_bar, g in rows:
+        lines.append(f"  I/I_max={ratio:.2f}: r_inf={r_inf:.4f}  plateau={r_tail:.4f}  "
+                     f"night avg={r_bar:.4f}  g={g:+.4f}/yr")
+    lines.append(f"  analytic sign change at I/I_max = {analytic_ratio:.3f}; "
+                 f"bracketed by (0.40, 0.60): "
+                 f"{'yes' if sign_change_bracketed else 'NO'}")
+    lines.append(f"  interpolated crossing = {crossing:.3f}, "
+                 f"off by {crossing - analytic_ratio:+.3f} (tol 0.06) "
+                 f"{'OK' if crossing_ok else 'FAIL'}")
+    lines.append(f"  night average below its own plateau at all three: "
+                 f"{'yes' if night_below else 'NO'}")
+    lines.append(f"  |plateau - r_inf| / r_inf = {worst_offset:.2e} "
+                 f"(tol 1.2e-1) {'OK' if passed else 'FAIL'}")
+
+    table.append("### 16. The simulated collapse meets the closed-form threshold\n")
+    table.append(
+        "The population layer is fed a simulated night; the threshold it is compared "
+        "against is algebra. At $K = 2K_c$ the closed form puts the sign change of "
+        f"$g$ at $I/I_{{\\max}} = {analytic_ratio:.3f}$:\n"
+    )
+    table.append("| $I/I_{\\max}$ | closed-form $r_\\infty$ | simulated plateau | "
+                 "night average | $g$ (yr$^{-1}$) |")
+    table.append("|---|---|---|---|---|")
+    for ratio, r_inf, r_tail, r_bar, g in rows:
+        table.append(f"| {ratio:.2f} | {r_inf:.4f} | {r_tail:.4f} | {r_bar:.4f} | "
+                     f"{g:+.4f} |")
+    table.append("")
+    table.append(
+        "Two finite-$N$ effects separate the two sides, and they are reported "
+        "separately because only one of them has a sign that three seeds can "
+        "resolve. The **night average** sits below the **plateau** at all three "
+        "intensities, and must: the average runs over the whole display window and "
+        "so includes the climb out of incoherence, while the plateau is taken from "
+        "the final quarter. Because both come from the same realizations the "
+        "comparison is paired, and it holds at every one of the twenty intensities "
+        "of &sect;8. That gap is the mechanism by which extension 1's "
+        "$t_{\\mathrm{sync}}$ becomes a demographic cost.\n"
+    )
+    table.append(
+        "The **plateau's own** offset from $r_\\infty$ is a different animal: an "
+        "$\\mathcal{O}(N^{-1/2})$ finite-size effect whose sign changes with "
+        "distance from threshold. In the sweep of &sect;8 it is negative at all "
+        "fifteen points with $\\hat K > 1.3$, averaging $-0.8\\%$ &mdash; "
+        "established by the consistency of the fifteen and not by any one of them, "
+        "since each point's deficit is smaller than its own standard error &mdash; "
+        "and turns sharply positive inside the finite-size critical region near "
+        "$I_{\\max}$, reaching $+48\\%$ at $\\hat K = 1.02$ where "
+        "$\\sqrt N(\\hat K - 1) = 0.63$. At the three seeds used here it is "
+        "within scatter of zero, so this check bounds its magnitude and does not "
+        "assert its sign.\n"
+    )
+    table.append(
+        "The check that the two layers are wired together correctly is the "
+        f"crossing: interpolating $g$ through the three points puts it at "
+        f"$I/I_{{\\max}} = {crossing:.3f}$ against the closed form's "
+        f"{analytic_ratio:.3f}. The eight-seed sweep of &sect;8 resolves the same "
+        "shift as $-0.025\\,I_{\\max}$, of which about half is the "
+        "night-averaging gap above and about half the plateau deficit.\n"
     )
     return passed, lines, table
 
@@ -936,6 +1223,10 @@ CHECKS = (
     ("Hierarchy convergence and frequency quadrature", check_hierarchy_convergence),
     ("Euler-Maruyama scaling and incoherent floor", check_euler_maruyama_scaling),
     ("Finite-N ensemble vs. infinite-N hierarchy", check_finite_meets_infinite),
+    # Extension 2: coherence as a demographic rate.
+    ("Yearly map is the logistic solved exactly", check_logistic_year_exact),
+    ("Light thresholds satisfy their definitions", check_threshold_algebra),
+    ("Simulated collapse meets the closed form", check_population_meets_phase),
 )
 
 

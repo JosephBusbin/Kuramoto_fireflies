@@ -55,9 +55,25 @@ blue/yellow speckle. Watch the mp4 for this scene; the png is a thumbnail, not t
 | `05_prc_bifurcation.{mp4,png}` | PRC sweep, mean over seeds with $\pm 1$ SD band |
 | `06_prc_shape_comparison.{mp4,png}` | symmetric PRC vs. asymmetric PRC vs. sine |
 
+## The extension figures, 07-16
+
+Everything above concerns the six Manim renders. Figures 07-12 (extension 1) and 13-16
+(extension 2) are **not** Manim output and `make_figures.py` does not know about them:
+they are matplotlib, written straight into this directory as `.pdf` for typesetting and
+`.png` for the markdown, and they regenerate from cached sweeps without re-solving.
+
+```bash
+python ../plot_sync_time.py --show   # 07-12, from data/sync_time.npz + noisy_mean_field.npz
+python ../plot_population.py         # 13-16, from data/population_model.npz
+```
+
+Both read their caches and will tell you which `--compute` to run if one is missing. The
+staleness guard described above does not apply to them; regenerating is cheap, so if in
+doubt, re-run the two commands.
+
 ## Current status
 
-Populated. Every file here was rendered against the code as it stands in this revision, with
+Populated. Figures 01-06 were rendered against the code as it stands in this revision, with
 `manim -qh` for the videos and `manim -sqh` for the stills, and copied across by
 `make_figures.py` (which refuses any render older than its script, so the names cannot drift out
 of sync with the model).
