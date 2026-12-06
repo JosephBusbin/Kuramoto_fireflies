@@ -35,8 +35,13 @@
 # MKL's OpenMP runtime really is missing). `MKL_THREADING_LAYER=SEQUENTIAL` is a
 # usable stopgap, but activating properly is the fix.
 #
+# matplotlib is here for extension 1 only. Its results are quantitative -- error
+# bars, log axes, fitted slopes -- and the written report wants vector PDFs, so
+# those figures are plotted rather than animated. The six Manim scenes are
+# unaffected and matplotlib is not needed to render any of them.
+#
 # No upper bound on Python: verified working on 3.14.10 with numpy 2.5.4,
-# scipy 1.18.1 and manim 0.22.1, rendering all six scenes.
+# scipy 1.18.1, matplotlib 3.11.2 and manim 0.22.1, rendering all six scenes.
 name: kuramoto_project_env
 channels:
   - conda-forge
@@ -44,5 +49,6 @@ dependencies:
   - python >=3.11
   - numpy >=1.24
   - scipy >=1.10
+  - matplotlib >=3.7
   - manim >=0.18
   - ffmpeg

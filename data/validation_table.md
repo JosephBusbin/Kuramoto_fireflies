@@ -97,4 +97,113 @@ With $K = 0$ the oscillators decouple and $\theta_i(t) = \theta_i(0) + \omega_i 
 - Worst absolute phase error against the closed form: **6.39e-13** rad, against phases that grow to $\sim 60$ rad
 
 
+### 6. The extension reuses the same mean-field right-hand side
+
+`sync_time.mean_field_drift` holds a second copy of the $\mathcal{O}(N)$ coupling, so that the sweeps need not import Manim. It must agree with `kuramoto_3d_sync.kuramoto_mean_field_ode`, and its vectorized `(n_seeds, N)` form must agree with its own one-dimensional form:
+
+- Worst difference against the 3D scene's version: **0.00e+00**
+
+- Worst difference, batched vs. row by row: **0.00e+00**
+
+
+### 7. The exact transient, not only the fixed point
+
+$\dot r = (K/2-\gamma)r - (K/2)r^3$ is a Bernoulli equation, linearized by $u = r^{-2}$, so the whole transient is known in closed form:
+
+$$r(t) = \frac{r_0\,r_\infty}{\sqrt{r_0^2 + (r_\infty^2 - r_0^2)\,e^{-2\lambda t}}},\qquad \lambda = \frac{K}{2}-\gamma,\quad r_\infty = \sqrt{1 - 2\gamma/K}.$$
+
+- Worst deviation of the project's solver over 18 combinations of $(K, \gamma, r_0)$: **7.16e-06** (at K=8.0, gamma=0.5, r0=0.05)
+
+Check 1 tests only where the trajectory ends up. This tests the whole path, which is what the time-to-synchronization measurement actually depends on.
+
+
+### 8. The synchronization criterion recovers the closed-form time
+
+Inverting the transient above for $r(t_\epsilon) = (1-\epsilon)r_\infty$:
+
+$$t_\epsilon = \frac{1}{2\lambda}\ln\!\left[\frac{r_\infty^2/r_0^2 - 1}{(1-\epsilon)^{-2} - 1}\right].$$
+
+- Worst relative error when the detector is run on the exact $r(t)$ over 12 combinations: **3.59e-04** (at K_hat=5.0, gamma=0.5, r0=0.01)
+
+Fed a trajectory whose answer is known analytically, the detector returns that answer, so the measured times are a property of the dynamics and not of the detector.
+
+
+### 9. The constructed common-$r_0$ start is exact at every $N$
+
+The secondary protocol needs the *same* $r_0$ at every $N$, which sampling cannot deliver: a random draw at $N = 5$ lands at $r \approx 0.886/\sqrt 5 = 0.40$, so a common low $r_0$ is simply unavailable by sampling. Placing the phases at von Mises quantiles and solving for the concentration does reach it, because the $0.886/\sqrt N$ floor is a property of *random* draws, not a bound on $r$.
+
+- Worst $|r - r_0|$ over all 12 ladder sizes and $r_0 \in \{0.02, 0.05, 0.2\}$: **2.15e-16**
+
+- Worst $|r|$ for the $\kappa = 0$ limit (a perfect $N$-gon, $r = 0$): **1.27e-16**
+
+
+### 10. The noisy hierarchy against the exact von Mises state
+
+Ott-Antonsen does not survive noise. Substituting $a_n = \alpha^n$ into the moment hierarchy and dividing by $n\alpha^{n-1}$ gives
+
+$$\dot\alpha = (i\omega - nD)\alpha + \tfrac{K}{2}(Z - \bar Z\alpha^2),$$
+
+in which every term is independent of $n$ except the diffusion one, so the geometric manifold is invariant if and only if $D = 0$. With identical frequencies the hierarchy does have an exact stationary state -- a von Mises density, $\rho \propto e^{\kappa\cos\theta}$ with $\kappa = Kr/D$, whose moments are $a_n = I_n(\kappa)/I_0(\kappa)$ and whose first moment satisfies $r = I_1(Kr/D)/I_0(Kr/D)$.
+
+| $\hat K$ | $r$ exact | $\kappa$ | $M$ | $\mid\Delta r\mid$ | worst $\mid\Delta a_n\mid$ | $\mid$RHS$\mid$ interior |
+|---|---|---|---|---|---|---|
+| 1.25 | 0.5897079878 | 1.474 | 16 | 6.0e-15 | 5.7e-13 | 1.0e-17 |
+| 1.5 | 0.7241587176 | 2.172 | 16 | 3.0e-15 | 2.6e-12 | 2.8e-17 |
+| 2.0 | 0.8314620248 | 3.326 | 16 | 1.4e-15 | 4.6e-13 | 4.2e-17 |
+| 5.0 | 0.9455421864 | 9.455 | 27 | 3.3e-16 | 5.9e-13 | 1.1e-16 |
+
+Checking every mode rather than only $r$ costs one extra line and validates the entire spectrum. The interior residual is floating-point noise, so the von Mises moments are an exact fixed point of the hierarchy by the Bessel recurrence $I_{n-1} - I_{n+1} = (2n/\kappa)I_n$, not merely a close one.
+
+
+### 11. The hierarchy is converged, and the quadrature is exact
+
+The frequency integral uses $\omega = \gamma\tan u$, which turns a Lorentzian into a *uniform* density in $u$, so an open midpoint rule with equal weights $1/N_\omega$ integrates against $g$ with no truncation of the frequency axis -- which matters, because a Lorentzian's tails carry real probability mass. Tested against the exact identity $\mathbb{E}[1/(1+(\omega/a\gamma)^2)] = a/(a+1)$:
+
+- $N_\omega = 50$: worst error **6.53e-10**
+- $N_\omega = 100$: worst error **2.22e-16**
+- $N_\omega = 200$: worst error **1.11e-16**
+
+Convergence of the stationary $|Z|$ at $D = 0.5\gamma$, $\hat K = 2$ (reference $M=32$, $N_\omega=100$: $0.7472320$):
+
+| $M$ | $N_\omega$ | $r$ | deviation |
+|---|---|---|---|
+| 16 | 100 | 0.7472320 | 2.0e-10 |
+| 32 | 50 | 0.7472274 | 4.6e-06 |
+| 32 | 100 | 0.7472320 | 0.0e+00 |
+
+$M = 16$ is already converged, as the factorial-decay rule $M \gtrsim 2\kappa$ predicts at $\kappa \approx 9$ here. The expensive limit is $D \to 0$, where $\kappa$ diverges -- and that is exactly where Ott-Antonsen is exact and should be used instead.
+
+
+### 12. The stochastic integrator, and the incoherent floor
+
+With $K = 0$ and identical frequencies every phase is a Wiener process, so $\mathrm{Var}(\theta) = 2Dt$ exactly. This is what pins down the $\sqrt{2D\,\mathrm{d}t}$ increment; a mis-scaled one would pass every qualitative eyeball test and corrupt every noisy result. Measured over 200,000 walkers at $D = 0.3$, $\mathrm{d}t = 0.01$:
+
+| $t$ | measured | $2Dt$ | rel. error |
+|---|---|---|---|
+| 1.0 | 0.6034 | 0.6000 | 5.68e-03 |
+| 4.0 | 2.4035 | 2.4000 | 1.47e-03 |
+| 16.0 | 9.5959 | 9.6000 | 4.32e-04 |
+
+For $N$ uniform random phases $Nr^2 \to \mathrm{Exp}(1)$, hence $\mathbb{E}[r^2] = 1/N$ and $\mathbb{E}[r] = 0.886/\sqrt N$. Both are the reference every claim about synchrony has to clear:
+
+| $N$ | $\mathbb{E}[r^2]$ | $1/N$ | $\mathbb{E}[r]$ | $0.886/\sqrt N$ |
+|---|---|---|---|---|
+| 10 | 0.09930 | 0.10000 | 0.28103 | 0.28025 |
+| 100 | 0.00993 | 0.01000 | 0.08842 | 0.08862 |
+| 1000 | 0.00100 | 0.00100 | 0.02796 | 0.02802 |
+
+
+### 13. The finite-$N$ ensemble meets the infinite-$N$ hierarchy
+
+Part A and Part B integrate particles; the hierarchy integrates a density. They are separate codepaths with separate conventions, and at matched $(\hat K, D, \gamma)$ with $N = 5000$ they must agree:
+
+| $D/\gamma$ | $\hat K$ | finite $N=5000$ | hierarchy | rel. diff |
+|---|---|---|---|---|
+| 0.5 | 2.0 | 0.74194 | 0.74723 | 7.09e-03 |
+| 1.0 | 2.0 | 0.76211 | 0.76789 | 7.53e-03 |
+| 0.5 | 1.5 | 0.61863 | 0.62627 | 1.22e-02 |
+
+The residual is the expected $\mathcal{O}(1/N)$ finite-size offset: a finite ensemble carries the $0.886/\sqrt N$ chance coherence in quadrature on top of the mean-field value, so it sits slightly above it.
+
+
 **Result: all checks passed.**

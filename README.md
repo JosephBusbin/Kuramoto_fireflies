@@ -51,7 +51,7 @@ conda activate kuramoto_project_env
 > If that kills Python, the environment is not activated. (`MKL_THREADING_LAYER=SEQUENTIAL` works
 > around it; activating properly is the real fix.) Full write-up, including why this was
 > misdiagnosed as a Python 3.14 problem, in
-> [`RESULTS.md`](RESULTS.md#7-environment-hazard-activate-the-environment).
+> [`RESULTS.md`](RESULTS.md#8-environment-hazard-activate-the-environment).
 
 Then run any script from your terminal:
 
@@ -156,6 +156,33 @@ manim -pqh kuramoto_led_firesync_bifur.py PRCShapeComparison
 
 ---
 
+## Extension: How Long Does Synchronization Take?
+
+Simulations 1&ndash;5 ask *whether* a population synchronizes. This extension asks *how long it takes*, and what artificial light at night does to that time. It is plotted rather than animated &mdash; the results are quantitative (error bars, log axes, fitted slopes) and the figures are wanted as vector PDFs, so `matplotlib` writes them straight into `figures/` and `make_figures.py` is not involved.
+
+* **What it shows:**
+  * **Part A** &mdash; time to synchronization across a log-spaced ladder of population sizes, $N = 5$ to $10^5$, with no noise. The infinite-$N$ case is not simulated at all: the Ott&ndash;Antonsen ODE is a Bernoulli equation, so its transient and its synchronization time are both known in closed form, and the finite-$N$ measurements are checked against them.
+  * **Part B** &mdash; the same ladder with independent white noise on every oscillator, after Acebr&oacute;n et al. (2005) &sect;III eq. 23. The infinite-$N$ limit here needs a circular-moment hierarchy rather than a scalar ODE, because the Ott&ndash;Antonsen manifold is not invariant under noise.
+  * **Artificial light** &mdash; masking lowers the effective coupling and spurious flash cues raise the noise, and both act on the single ratio $\hat K = K_{\mathrm{eff}}/2(\gamma + D)$.
+* **The headline:** synchronization time grows like $\ln N$. Small populations are *faster*, not slower, because a random incoherent start has $r_0 \approx 0.886/\sqrt N$, so a small ensemble begins much closer to synchrony by chance and skips most of the slow escape from incoherence.
+* **The control parameter is $\hat K$, never $K$.** Noise raises the threshold by exactly as much as frequency spread does, so holding $K$ fixed while adding noise walks the system toward threshold and confuses "noise adds jitter" with "noise approaches the critical point." Every sweep holds $\hat K$ fixed and rescales $K$.
+* **How to run:**
+```bash
+# compute the sweeps once and cache them (the slow part; ~16 min, timed on completion)
+python sync_time.py --compute
+
+# the infinite-N noisy model: exact von Mises benchmark, then the frequency grid
+python noisy_mean_field.py --compute
+
+# render figures 07-12 straight into figures/, from the caches
+python plot_sync_time.py --show
+```
+Each script also runs standalone for a quick look: `python sync_time.py` prints the parameter set, `python sync_time.py --time` times one run of each part, and `python noisy_mean_field.py --demo` prints the hierarchy against its exact benchmark. `--quick` gives `--compute` a coarse grid for a smoke test.
+
+The mathematics, the measured numbers and the discussion are in [`RESULTS.md`](RESULTS.md#7-extension-how-long-synchronization-takes).
+
+---
+
 ## Numerical Validation
 
 The animations are only worth as much as the numerics behind them, so the solvers are checked against exact results:
@@ -164,7 +191,11 @@ The animations are only worth as much as the numerics behind them, so the solver
 python validate_closed_form.py
 ```
 
-This verifies the swept order parameter against the closed form $r_\infty = \sqrt{1 - 2\gamma/K}$, confirms the $\mathcal{O}(N)$ mean-field shortcut is algebraically identical to the brute-force $\mathcal{O}(N^2)$ double sum, checks the two duplicated copies of the solver against each other, and checks the Gaussian threshold formula. It exits nonzero if any tolerance is breached, and writes its results table to `data/validation_table.md`. The table and a discussion of where the numerics *do* deviate (right at the critical point) are in [`RESULTS.md`](RESULTS.md).
+Thirteen checks, each against an exact result. The first five cover simulations 1&ndash;5: the swept order parameter against the closed form $r_\infty = \sqrt{1 - 2\gamma/K}$, the $\mathcal{O}(N)$ mean-field shortcut against the brute-force $\mathcal{O}(N^2)$ double sum, the two duplicated copies of the solver against each other, the Gaussian threshold formula, and the grid resampling. The remaining eight cover the extension: the exact Bernoulli transient, the synchronization criterion recovering its own closed-form answer when fed an exact trajectory, the constructed initial condition, the noisy hierarchy against the von Mises stationary state *mode by mode*, discretization convergence and the frequency quadrature, the stochastic integrator against $\mathrm{Var}(\theta) = 2Dt$, and the finite-$N$ ensemble against the infinite-$N$ hierarchy.
+
+That last one is the only check that compares two independent codepaths with *each other* rather than against a formula, which makes it the one that would catch the two halves of the study disagreeing about what $\hat K$ or $D$ mean.
+
+It exits nonzero if any tolerance is breached, and writes its results table to `data/validation_table.md`. The table and a discussion of where the numerics *do* deviate (right at the critical point) are in [`RESULTS.md`](RESULTS.md).
 
 ---
 

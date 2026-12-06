@@ -13,6 +13,11 @@ media/
 _diag_*.py
 *.log
 
+# The LaTeX report for the class is written by hand and separately; this
+# repository ships the mathematics and the numbers, not the prose. The skeleton
+# under writeup/ is scaffolding for that document and stays local.
+writeup/
+
 # Environment & local settings
 .env
 .venv/

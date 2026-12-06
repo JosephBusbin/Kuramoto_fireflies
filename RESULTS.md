@@ -118,8 +118,10 @@ which is what caught it.
 ## 5. Numerical validation against closed forms
 
 This is the part worth dwelling on: wherever an exact answer exists, the code is checked
-against it. [`validate_closed_form.py`](validate_closed_form.py) runs five independent checks
-and exits non-zero if any tolerance is breached, so it doubles as a regression test.
+against it. [`validate_closed_form.py`](validate_closed_form.py) runs thirteen independent
+checks and exits non-zero if any tolerance is breached, so it doubles as a regression
+test. Checks 1&ndash;5 cover the three models of §§1&ndash;6; checks 6&ndash;13 were
+added with the extension of §7.
 
 ```bash
 python validate_closed_form.py
@@ -136,9 +138,22 @@ headline numbers:
 | 3 | the two duplicated copies of the solver | $0$ (exactly) |
 | 4 | $2/(\pi g(0))$ vs. $2\sigma\sqrt{2\pi}/\pi$ | $0$ (exactly) |
 | 5 | $N = 200$ phases at $K = 0$ vs. $\theta_i(0) + \omega_i t$ | $6.4\times10^{-13}$ rad |
+| 6 | the extension's drift vs. `kuramoto_3d_sync`'s | $0$ (exactly) |
+| 7 | integrated $r(t)$ vs. the exact Bernoulli transient | $7.2\times10^{-6}$ |
+| 8 | the $(m,h)$ criterion vs. the inverted $t_\epsilon$ | $3.6\times10^{-4}$ rel. |
+| 9 | the constructed common-$r_0$ start vs. its target | $2.2\times10^{-16}$ |
+| 10 | hierarchy vs. von Mises $I_n(\kappa)/I_0(\kappa)$, mode by mode | $2.6\times10^{-12}$ |
+| 11 | halving $M$ or $N_\omega$; the $\tan$ quadrature | $4.6\times10^{-6}$; $2.2\times10^{-16}$ |
+| 12 | Euler&ndash;Maruyama vs. $\mathrm{Var}\,\theta = 2Dt$ and $\mathbb{E}[r^2] = 1/N$ | $5.7\times10^{-3}$ rel. |
+| 13 | finite-$N$ ensemble vs. infinite-$N$ hierarchy | $1.2\times10^{-2}$ rel. |
 
-Checks 2, 3 and 5 are exact identities and come out at machine precision. Check 1 is the
-interesting one.
+Checks 2, 3, 5, 6 and 9 are exact identities and come out at machine precision, as does
+check 10 above threshold. Checks 12 and 13 are the loosest because both sides carry
+sampling noise: check 13 compares a $5000$-oscillator stochastic ensemble against a
+continuum solution, so agreement to one percent is the expected outcome rather than a weak
+one. It is also the only check that tests two codepaths against each other rather than
+against theory, which is what would catch a normalization mismatch between the two halves
+of §7.4 that the results compare. Check 1 is the interesting one.
 
 ### Where the numerics genuinely deviate, and why
 
@@ -331,7 +346,7 @@ might synchronize where this one cannot.
 Settling that is out of scope here, and deliberately so. Resolving it would need upstream's
 fitted parameters — which live in `simulation/all_tanh_prc_params_scores_histograms.csv`, a file
 large enough that we were unable to retrieve it — together with an event-driven integrator
-rather than a mean-field ODE. See §9.
+rather than a mean-field ODE. See §10.
 
 ### 6.5 Why the sweep is cached, and why it is slower than it looks
 
@@ -362,7 +377,322 @@ Two things were tried and rejected on measurement rather than principle:
 
 ---
 
-## 7. Environment hazard: activate the environment
+## 7. Extension: how long synchronization takes
+
+Sections 1&ndash;6 answer *whether* a population synchronizes. This section asks *how long it
+takes*, how that time scales with the size of the population, what independent phase noise does
+to it, and at what level of artificial light at night the answer stops mattering. Three new
+files: [`sync_time.py`](sync_time.py) for the finite-$N$ measurements,
+[`noisy_mean_field.py`](noisy_mean_field.py) for the infinite-$N$ noisy case, and
+[`plot_sync_time.py`](plot_sync_time.py) for figures 07&ndash;12. Both sweeps cache to `data/`,
+as in §6.5.
+
+```bash
+python sync_time.py --compute          # writes data/sync_time.npz
+python noisy_mean_field.py --compute   # writes data/noisy_mean_field.npz
+python plot_sync_time.py --show        # figures 07-12, no re-solve
+```
+
+Both caching steps report their own elapsed time and record it in the cache metadata; the
+sweep above took $16.1$ min on the machine used here, and the hierarchy is the slower of
+the two. Plotting re-reads the caches and never re-solves.
+
+### 7.1 Putting a clock on it
+
+Everything above is dimensionless. To ask how long synchronization takes, the model needs a unit,
+so the parameters are set from *Photinus carolinus*, the synchronous firefly of the southern
+Appalachians, whose flash bursts repeat about every $12$ s:
+
+| quantity | value | where it comes from |
+|---|---|---|
+| burst period $T$ | $12$ s | *P. carolinus* field observation |
+| $\omega_0 = 2\pi/T$ | $0.5236$ rad/s | definition |
+| $\gamma$ | $0.05236$ rad/s $= 0.1\,\omega_0$ | a stated $10\%$ spread in period, **not** a measurement |
+| $K_c = 2(\gamma + D)$ | $0.10472$ rad/s at $D=0$ | §3, shifted by noise &mdash; see §7.4 |
+| $\hat K = K_{\mathrm{eff}}/K_c$ | $2$ for the main ladder | the one control parameter |
+| $\tau = 1/(K - K_c)$ | $9.549$ s $= 0.80$ burst periods | relaxation time at $\hat K = 2$ |
+| nightly display window | $2.5$ h $= 150$ min | the biological deadline |
+
+$\gamma$ is an assumption, not data, and every result below that is quoted in seconds inherits
+that assumption. Results quoted in units of $\tau$ do not.
+
+### 7.2 The infinite-$N$ case is solved, not simulated
+
+On the Ott&ndash;Antonsen manifold $\dot r = \lambda r - (K/2)r^3$ with $\lambda = (K-K_c)/2$ is a
+Bernoulli equation. The substitution $u = r^{-2}$ linearizes it, giving the exact transient
+
+$$r(t) = \frac{r_0\,r_\infty}{\sqrt{r_0^2 + (r_\infty^2 - r_0^2)\,e^{-2\lambda t}}},
+\qquad r_\infty = \sqrt{1 - 1/\hat K},$$
+
+and inverting it gives the time to reach $r = (1-\epsilon)r_\infty$:
+
+$$t_\epsilon = \frac{1}{2\lambda}\,
+\ln\!\left[\frac{r_\infty^2/r_0^2 - 1}{(1-\epsilon)^{-2} - 1}\right].$$
+
+So the infinite-$N$ case needs no solver at all, and becomes the benchmark the finite-$N$
+measurements are judged against. The algebraic form above is used in preference to the textbook
+$r_\infty\big(1 + (r_\infty^2/r_0^2 - 1)e^{-2\lambda t}\big)^{-1/2}$ because the latter overflows
+in floating point for the small $r_0$ this study needs.
+
+### 7.3 The headline: synchronization gets *slower* as the population grows
+
+![time to synchronize against population size](figures/07_sync_time_lnN.png)
+
+The initial expectation was the opposite &mdash; more oscillators, more coupling, faster
+agreement. It is wrong, and the reason is the initial condition. $N$ phases drawn at random are
+not perfectly incoherent: they have an expected order parameter
+$\mathbb{E}[r] = \Gamma(3/2)/\sqrt{N} \approx 0.886/\sqrt{N}$, so a small ensemble *starts*
+closer to synchrony and skips the slow exponential escape from $r \approx 0$. At $\hat K = 2$,
+from a random start, with $m = 3$, $h = 5$:
+
+| $N$ | $t_{\mathrm{sync}}$ (s) | closed form (s) | $\epsilon_{\mathrm{eff}}$ | censored | control $t_{\mathrm{sync}}$ (s) | control closed form (s) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 5 | 22.8 | &mdash; | 0.522 | 0.55 | 27.8 | 39.8 |
+| 10 | 13.4 | 8.3 | 0.445 | 0.23 | 22.0 | 44.1 |
+| 20 | 29.2 | 20.4 | 0.352 | 0.07 | 28.5 | 47.2 |
+| 50 | 41.7 | 38.6 | 0.195 | 0.03 | 42.7 | 55.3 |
+| 100 | 46.0 | 50.0 | 0.134 | 0.05 | 64.2 | 60.6 |
+| 200 | 59.4 | 60.6 | 0.096 | 0.05 | 70.9 | 66.0 |
+| 500 | 74.5 | 74.7 | 0.058 | 0.00 | 66.6 | 70.0 |
+| 1000 | 80.7 | 84.2 | 0.044 | 0.00 | 72.3 | 72.2 |
+| 2000 | 88.6 | 93.9 | 0.033 | 0.00 | 86.4 | 76.8 |
+| 5000 | 115.7 | 108.3 | 0.018 | 0.00 | 92.2 | 81.8 |
+| 10000 | 119.0 | 117.3 | 0.014 | 0.00 | 92.2 | 83.9 |
+| 100000 | 136.9 | 142.8 | 0.010 | 0.00 | 87.1 | 87.8 |
+
+Fitted over the ladder, the random-start slope is $13.65$ s per unit $\ln N$, or $1.43\,\tau$.
+
+The predicted slope is $\tfrac32\tau$, and the $\tfrac32$ is worth spelling out because the
+obvious guess is $1$. Two things shrink as $N^{-1/2}$, not one. Substituting
+$r_0 \propto N^{-1/2}$ into $t_\epsilon$ contributes $\tau\ln N$; but the tolerance is
+self-calibrating &mdash; the band is $m\hat\sigma_\infty$ and the finite-$N$ fluctuations
+$\hat\sigma_\infty$ also fall as $N^{-1/2}$ &mdash; so $\epsilon \propto N^{-1/2}$ contributes a
+further $\tfrac12\tau\ln N$. A larger population is asked to meet a stricter target, and
+$\tfrac32\tau = 14.32$ s.
+
+The measured $1.43\,\tau$ falls a little short of $1.5\,\tau$ for a reason visible in the
+$\epsilon_{\mathrm{eff}}$ column: the band is $\max(m\hat\sigma_\infty,\ 0.01\,\hat r_\infty)$,
+and past $N \approx 10^4$ the $1\%$ floor takes over, so $\epsilon$ stops shrinking and the curve
+flattens at the top. The $\tfrac32$ is the slope of the unfloored law.
+
+The constructed-$r_0$ control is the check on that argument. Holding $r_0 = 0.05$ fixed at every
+$N$ removes the first mechanism and leaves only the tolerance, so the predicted slope is
+$\tfrac12\tau = 4.77$ s; measured, $5.69$ s $= 0.60\,\tau$. From $N = 500$ to $N = 10^5$ the
+control climbs by $21$ s where the random start climbs by $62$ s, over the same two and a half
+decades. The decomposition holds in the right direction and roughly the right proportion: the
+predicted split between the two mechanisms is $2\!:\!1$, and the measured slopes give
+$1.43\,\tau$ against $0.60\,\tau$, nearer $3\!:\!2$. The two deviations run in opposite
+directions &mdash; the random slope falls short of $1.5\,\tau$, the control overshoots
+$0.5\,\tau$ &mdash; so they are not one common cause. The shortfall is the $\epsilon$ floor,
+visible in the table. The overshoot is not explained here: between $N = 2000$ and $N = 10^4$
+the control's measured times run $8$&ndash;$10$ s above its own closed form before closing to
+within a second again at $N = 10^5$, which is a finite-$N$ effect the infinite-$N$ benchmark
+has no term for.
+
+Against the closed form, agreement is close everywhere the measurement is resolvable &mdash;
+within a few percent from $N = 100$ to $N = 10^5$, which is three decades. The infinite-$N$
+solution of §7.2, evaluated at each case's own $r_0$ and $\epsilon$, predicts finite-$N$
+synchronization times. In absolute terms, $N = 10^4$ fireflies at $\hat K = 2$ synchronize in
+$119$ s, about $2$ minutes, or $1.3\%$ of the night.
+
+### 7.4 Noise does not add a mechanism; it moves the threshold
+
+![collapse test](figures/08_sync_time_collapse.png)
+
+Adding independent white noise of strength $D$ to each oscillator (Acebrón et al. 2005, Eq. 23)
+shifts the threshold to $K_c = 2(\gamma + D)$. Holding $\hat K = 2$ fixed while raising $D$
+therefore *raises* $K$, and the left panel shows the consequence: at $N = 10^5$ the measured
+synchronization time falls from $139$ s to $44$ s as $D$ goes from $0$ to $2\gamma$. Noisier
+populations synchronize faster, in seconds.
+
+This is a trap, not a finding. The question "does noise slow synchronization down?" has no answer
+until one says what is being held fixed. Rescaling by each system's own relaxation rate
+$2\lambda = 2(\gamma + D)(\hat K - 1)$:
+
+| $D/\gamma$ | $K$ (rad/s) | $\tau$ (s) | measured $r_\infty$ | hierarchy $r_\infty$ | $t_{\mathrm{sync}}$ at $N=10^5$ (s) | $2\lambda t_{\mathrm{sync}}$ |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 0.2094 | 9.549 | 0.706 | 0.70711 | 138.9 | 14.54 |
+| 0.25 | 0.2618 | 7.639 | 0.730 | 0.73098 | 118.8 | 15.55 |
+| 0.5 | 0.3142 | 6.366 | 0.746 | 0.74723 | 94.4 | 14.83 |
+| 1 | 0.4189 | 4.775 | 0.766 | 0.76789 | 68.2 | 14.28 |
+| 2 | 0.6283 | 3.183 | 0.787 | 0.78889 | 44.1 | 13.86 |
+
+The last column spans $13.9$ to $15.6$, a spread of $\pm 6\%$ across a factor of $3$ in the raw
+time, and the right panel of figure 08 shows the five curves lying on one line against $\ln N$.
+**The collapse succeeds.** Within this model, noise has no separate effect on the timing of
+synchronization: everything it does is already contained in where it puts $K_c$. That is a
+negative result, and it is reported as one &mdash; the collapse was set up as a test that could
+have failed.
+
+The $r_\infty$ columns carry a second result. At matched $\hat K$, noise is *gentler* on
+coherence than frequency spread: $0.707$ for pure spread, rising monotonically to $0.789$ as the
+mix shifts toward noise, and $0.831$ for pure noise ($\gamma = 0$, §7.6). The mechanism is the
+Lorentzian's tails. Frequency spread permanently excludes the far-detuned oscillators from the
+locked group, whereas every oscillator under noise is pulled back toward the mean phase and only
+diffuses away from it. The two columns were computed by completely independent codepaths &mdash;
+a finite-$N$ Euler&ndash;Maruyama ensemble and an infinite-$N$ moment hierarchy &mdash; and agree
+to three decimals.
+
+### 7.5 Below about fifty oscillators, "when" is the wrong question
+
+![duty cycle and censoring](figures/09_duty_cycle.png)
+
+At $N = 5$ roughly half the realizations never satisfy the criterion at all, and the duty cycle
+&mdash; the fraction of the second half of the run spent above the midpoint between the
+incoherent floor and $\hat r_\infty$ &mdash; sits at $0.86$&ndash;$0.89$ rather than $1$. Small
+ensembles synchronize, fall apart and resynchronize. A first-passage time is not a meaningful
+summary of that behaviour, so the measurement reports it as censored rather than inventing a
+number. By $N = 50$ the duty cycle is $\ge 0.99$ and censoring has essentially vanished; the
+$\ln N$ law of §7.3 should be read as applying above that.
+
+### 7.6 Ott&ndash;Antonsen fails under noise, and what replaces it
+
+![moment spectrum and the noisy transition](figures/12_hierarchy.png)
+
+The infinite-$N$ noisy case cannot reuse §3. Writing the density as a Fourier series in phase
+with coefficients $a_n$, the nonlinear Fokker&ndash;Planck equation gives
+
+$$\dot a_n = \big(in\omega - n^2 D\big)a_n + \frac{nK}{2}\big(Z a_{n-1} - \bar{Z}a_{n+1}\big),
+\qquad a_0 = 1,\quad Z = \langle a_1\rangle .$$
+
+Substituting the Ott&ndash;Antonsen ansatz $a_n = \alpha^n$ gives
+$\dot\alpha = (i\omega - nD)\alpha + \tfrac{K}{2}(Z - \bar Z\alpha^2)$. The $nD$ term is the
+whole story: every other term is proportional to $n$ and so is consistent with a single equation
+for $\alpha$, but the diffusion term is proportional to $n^2$, leaves an $n$ behind, and
+therefore makes different modes demand different $\dot\alpha$. The geometric manifold is not
+invariant unless $D = 0$. Two variables will not do, and the hierarchy must be integrated.
+
+Truncating it is safe for a reason stronger than "the tail is small". The stationary state is von
+Mises, $a_n = I_n(\kappa)/I_0(\kappa)$ with $\kappa = Kr/D$, whose ratio
+$a_{n+1}/a_n \approx \kappa/2n$ falls with $n$: the decay is *factorial*,
+$a_n \sim (\kappa/2)^n/n!$, faster than any geometric rate. The left panel of figure 12 shows it
+over fifteen decades, with decay setting in at $n \approx \kappa/2$ exactly as the ratio
+predicts. Truncating at $M \gtrsim 2\kappa$ therefore discards modes already below machine
+precision; $M = 16$ sufficed everywhere here.
+
+Frequency spread is added through the substitution $\omega = \omega_0 + \gamma\tan u$, which maps
+the Lorentzian onto a *uniform* density in $u$, so an open midpoint rule with equal weights
+integrates against it with no tail truncation whatsoever. $N_\omega = 100$ nodes suffice. These
+are quadrature nodes carrying continuum sub-populations, not oscillators.
+
+Accuracy, from checks 10 and 11 of the validator: above threshold the integrated hierarchy
+matches the exact von Mises self-consistency to $9.8\times10^{-15}$ in $r$ and
+$2.6\times10^{-12}$ mode by mode, the exact state is a fixed point to $1.1\times10^{-16}$,
+halving either discretization moves the answer by at most $4.6\times10^{-6}$, and the $\tan$
+quadrature reproduces an analytically integrable test case to $2.2\times10^{-16}$. At and below
+threshold the exact stationary state is $r = 0$ and the approach to it is not exponential &mdash;
+at $\hat K = 1$ exactly it is algebraic &mdash; so a finite integration window leaves a residue
+of $0.048$. That residue is critical slowing down, not solver error, and the diagnostic reports
+it separately rather than folding it into the accuracy figure.
+
+### 7.7 Critical slowing down
+
+![critical slowing down](figures/10_critical_slowing.png)
+
+| $\hat K - 1$ | $t_{\mathrm{sync}}$ at $N = 10^4$ (s) | closed form (s) |
+|---:|---:|---:|
+| 0.05 | 981.5 | 1254.2 |
+| 0.10 | 859.4 | 836.0 |
+| 0.20 | 439.3 | 474.8 |
+| 0.50 | 226.0 | 218.1 |
+| 1.00 | 128.1 | 118.8 |
+| 2.00 | 61.2 | 61.6 |
+| 4.00 | 31.3 | 31.3 |
+
+From $16$ minutes to $31$ seconds across the range. The divergence is $\tau \propto
+(\hat K - 1)^{-1}$ multiplied by a logarithm that *shrinks* as threshold is approached (because
+$r_\infty \to 0$ shortens the climb), which is why the measured curves in figure 10 are
+systematically flatter than the $(\hat K - 1)^{-1}$ reference. Missing points at $N = 100$ are
+not a plotting gap: near threshold at small $N$ the $3\hat\sigma$ band grows comparable to
+$r_\infty$ itself and is no longer separated from the incoherent floor $0.886/\sqrt N$. The
+criterion refuses to return a number there, which is the honest answer &mdash; at that point
+"synchronized" is not distinguishable from chance.
+
+### 7.8 Artificial light at night, as one parameter
+
+![artificial light threshold](figures/11_alan_threshold.png)
+
+Artificial light acts through two channels at once. Masking raises the threshold a flash must
+exceed to be seen, lowering the effective coupling; and stray light sources deliver spurious
+flash-like stimuli, which through the project's own phase-response curve (§6) become a diffusion
+term &mdash; Poisson stimuli at rate $\lambda_s$ give drift $\lambda_s\langle Z\rangle$ and
+$D = \tfrac{\lambda_s}{2}\langle Z^2\rangle$ in the diffusion limit, so $D$ is derived here
+rather than posited. With one intensity $A \in [0,1]$,
+
+$$K_{\mathrm{eff}} = K_0(1 - A),\qquad D = D_{\max}A,\qquad
+\hat K(A) = \frac{K_0(1-A)}{2(\gamma + D_{\max}A)},\qquad
+A_c = \frac{K_0 - 2\gamma}{K_0 + 2D_{\max}} .$$
+
+Both channels push the same single parameter $\hat K$ downward, which is what makes a
+one-parameter picture possible. With $K_0$ set to the $\hat K = 2$ value and
+$D_{\max} = 2\gamma$, the formula gives $A_c = 0.2500$ exactly, confirmed numerically. At
+$N = 500$:
+
+| $A$ | $A/A_c$ | $\hat K$ | $t_{\mathrm{sync}}$ (min) | duty cycle $S$ | censored | resolvable |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.000 | 0.00 | 2.000 | 1.40 | 1.000 | 0.05 | 1.00 |
+| 0.050 | 0.20 | 1.727 | 1.58 | 1.000 | 0.00 | 1.00 |
+| 0.100 | 0.40 | 1.500 | 2.54 | 1.000 | 0.05 | 1.00 |
+| 0.150 | 0.60 | 1.308 | 2.41 | 0.998 | 0.00 | 1.00 |
+| 0.188 | 0.75 | 1.182 | 2.33 | 0.978 | 0.15 | 0.90 |
+| 0.213 | 0.85 | 1.105 | 4.03 | 0.963 | 0.30 | 0.80 |
+| 0.230 | 0.92 | 1.055 | 7.75 | 0.858 | 0.40 | 0.65 |
+| 0.240 | 0.96 | 1.027 | 6.83 | 0.835 | 0.75 | 0.25 |
+| 0.245 | 0.98 | 1.013 | 22.38 | 0.827 | 0.85 | 0.15 |
+
+The expected result was that $t_{\mathrm{sync}}$ would cross the length of the night at some
+$A_{\mathrm{night}} < A_c$, and that gap would be the finding. **It does not happen.** Even at
+$A = 0.98\,A_c$ the nights that synchronize at all do so in $22$ minutes, well inside a $2.5$ h
+window. The population fails a different way, and the last three columns are where it shows:
+beyond $A \approx 0.92\,A_c$ the majority of realizations produce coherence that cannot be
+separated from the finite-$N$ chance level $0.886/\sqrt{500} = 0.040$, and the duty cycle falls
+to $0.83$ &mdash; a sixth of the night spent out of the coherent band even on nights that do
+qualify. So the operational threshold sits at $A_{\mathrm{night}} \approx 0.23$&ndash;$0.24$,
+below $A_c = 0.25$ but not far below, and the failure mode is not lateness but *absence*: the
+swarm has no detectable collective rhythm, on most nights, while $K > K_c$ still holds
+mathematically.
+
+Two cautions on that table. The $t_{\mathrm{sync}}$ column is a median over the realizations that
+did resolve, so at $A/A_c \ge 0.96$ it is a median over three of twenty and is biased low by
+selection &mdash; figure 11 marks those two points with crosses rather than plotting them as
+measurements. And "not resolvable" is a statement about an $N = 500$ population specifically;
+the chance floor falls as $N^{-1/2}$, so a larger swarm would resolve coherence closer to $A_c$.
+
+### 7.9 What the measurement cost, and how far to trust it
+
+Defining "synchronized" turned out to be the hardest part of this extension, and three defects in
+the criterion were found and fixed before any of the numbers above were believed.
+
+1. **The comparison to the closed form was initially meaningless.** The measurement used a
+   $3\hat\sigma$ band while the prediction used a fixed $\epsilon = 0.01$; they were different
+   targets. The measured band is now converted to an effective
+   $\epsilon = \mathrm{band}/\hat r_\infty$ and the prediction evaluated at it, which is why the
+   $\epsilon_{\mathrm{eff}}$ column appears in §7.3 at all.
+2. **The $\hat K$ sweep came out non-monotone** &mdash; at $N = 100$, synchronization appeared to
+   take longer at $\hat K = 1.5$ than at $\hat K = 1.1$, which is backwards. Near threshold at
+   small $N$ the band had grown comparable to $r_\infty$ and was swallowing the whole transient.
+   The resolvability guard of §7.7 was added in response, and both the $\hat K$ sweep and the
+   ALAN sweep became monotone.
+3. **The duty cycle read $\approx 0.99$ everywhere**, because it was measured against a band
+   estimated from the same tail and so was satisfied by construction. It was redefined against a
+   band-independent midpoint between the incoherent floor and $\hat r_\infty$.
+
+On the numerics themselves: halving the Euler&ndash;Maruyama step at $N = 1000$, $\hat K = 2$,
+$D = 0.5\gamma$ over $60$ seeds moves the median by $0.16$ s against an estimator standard error
+of $2.8$ s, and moves $\hat r_\infty$ by $6\times10^{-5}$. Applying the criterion to the fine run
+subsampled back onto the coarse grid separates integration error ($0.06$ SE) from the criterion's
+own sampling rate ($0.01$ SE); neither matters. An earlier version of this check used $20$ seeds
+and showed an apparent $10$ s shift, which was realization noise, not discretization &mdash; a
+useful reminder that the ladder points computed with $8$&ndash;$20$ seeds carry several seconds
+of estimator noise, and that differences smaller than the plotted interquartile bars should not
+be read as real.
+
+The validator now runs thirteen checks rather than five (§5), of which check 13 is the only one
+comparing two codepaths against each other rather than against theory.
+
+---
+
+## 8. Environment hazard: activate the environment
 
 Worth recording, because it stopped the project running at all, cost real time, and was
 **misdiagnosed twice before the actual cause turned up**.
@@ -448,11 +778,11 @@ and resample onto a uniform grid with `np.interp` rather than handing scipy a `t
 was originally introduced as a workaround for the imagined scipy bug, and has been kept on its
 own merits: the interpolation step is explicit rather than hidden in the solver, and `max_step`
 then becomes an honest accuracy/cost control, which §6.5 relies on for the PRC sweep. Check 5 of
-the validator measures the resulting sampling error at $6.4	imes10^{-13}$ rad.
+the validator measures the resulting sampling error at $6.4\times10^{-13}$ rad.
 
 ---
 
-## 8. Figures
+## 9. Figures
 
 Rendered output is tracked in [`figures/`](figures/), copied there from Manim's scratch
 directory by [`make_figures.py`](make_figures.py) under stable filenames:
@@ -477,9 +807,27 @@ this revision.
 | `05_prc_bifurcation` | PRC sweep, mean over seeds with $\pm 1$ SD band |
 | `06_prc_shape_comparison` | symmetric PRC vs. asymmetric PRC vs. sine |
 
+Figures 07&ndash;12 belong to the extension of §7 and are **not** Manim renders, so
+`make_figures.py` does not know about them. They are written straight into `figures/` by
+[`plot_sync_time.py`](plot_sync_time.py), as `.pdf` for typesetting and `.png` for this
+document, and regenerate from the cached sweeps without a re-solve:
+
+```bash
+python plot_sync_time.py --show
+```
+
+| figure | content |
+|---|---|
+| `07_sync_time_lnN` | $t_{\mathrm{sync}}$ vs. $N$, both initial-condition protocols, against the exact closed form |
+| `08_sync_time_collapse` | raw sync time, and $2\lambda t_{\mathrm{sync}}$, across five noise levels |
+| `09_duty_cycle` | duty cycle $S$ and censored fraction vs. $N$ &mdash; where intermittency appears |
+| `10_critical_slowing` | $t_{\mathrm{sync}}$ vs. $\hat K - 1$, log&ndash;log, with the $(\hat K-1)^{-1}$ reference |
+| `11_alan_threshold` | sync time vs. artificial-light intensity, against the length of the night |
+| `12_hierarchy` | the moment spectrum against $I_n/I_0$, and the noisy transition curve |
+
 ---
 
-## 9. Limitations and future directions
+## 10. Limitations and future directions
 
 **What this project establishes.** The Ott–Antonsen reduction and its closed-form steady state,
 verified numerically; the $\mathcal{O}(N)$ mean-field identity, verified exactly; the Lorentzian
@@ -507,7 +855,7 @@ Open directions, roughly in order of how much they would add:
 
 ---
 
-## 10. References
+## 11. References
 
 All sources are in [`KuramotoReferences.bib`](KuramotoReferences.bib). The ones this document
 leans on most:
