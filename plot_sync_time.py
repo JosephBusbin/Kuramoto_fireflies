@@ -34,8 +34,9 @@ FIGURES = Path(__file__).parent / "figures"
 # protocol identity gets two categorical hues. Both sets were checked with the
 # data-visualisation palette validator: the ramps pass monotone-lightness, adjacent
 # dL and light-end contrast, and the categorical pair passes CVD separation. The
-# categorical orange sits below 3:1 against white, so the two protocol series carry
-# visible direct labels and not only a legend entry.
+# categorical orange sits below 3:1 against white, so the two protocol series are
+# separated by marker shape (circle vs square) as well as by hue: identity never rests
+# on colour alone, which is what the rule actually asks for.
 CAT = ("#257de0", "#f47230")
 RAMP5 = ("#84b9f3", "#519ced", "#257de0", "#1b64be", "#0e3d7e")
 RAMP3 = ("#84b9f3", "#257de0", "#0e3d7e")
@@ -117,11 +118,6 @@ def figure_lnN(payload: dict, meta: dict, verbose: bool) -> None:
         ax.plot(n, s["t_predicted"], color=colour, lw=1.2, alpha=0.75, zorder=2)
         slope, intercept = fit_log_slope(n, s["t_median"], good)
         summary.append((label, slope, intercept, slope / tau))
-        # Relief for the low-contrast categorical slot: name the series on the plot.
-        idx = int(np.argmax(n))
-        ax.annotate(label, xy=(n[idx], s["t_median"][idx]),
-                    xytext=(-4, 10 if marker == "o" else -16),
-                    textcoords="offset points", ha="right", color=colour, fontsize=8)
 
     # The measured slope is 3/2 * tau, not tau: r0 falls as N^-1/2 *and* the
     # self-calibrating tolerance narrows as N^-1/2, so ln(1/eps) contributes another
@@ -184,8 +180,7 @@ def figure_duty(payload: dict, meta: dict, verbose: bool) -> None:
     ax_cens.set_ylabel("fraction of realisations censored")
     ax_cens.set_title(r"Realisations with no $t_{\mathrm{sync}}$ at all")
     ax_duty.legend(loc="lower right", ncol=2)
-    ax_cens.annotate("small ensembles synchronise,\nfall apart and resynchronise:\n"
-                     "a first-passage time is then\nnot the right question",
+    ax_cens.annotate("small ensembles synchronise,\nfall apart and resynchronise.",
                      xy=(0.96, 0.92), xycoords="axes fraction", ha="right", va="top",
                      color=INK2, fontsize=7.5)
     save(fig, "09_duty_cycle")
@@ -228,36 +223,35 @@ def figure_alan(payload: dict, meta: dict, verbose: bool) -> None:
 
     ax_t.axhline(night_min, color=INK, lw=1.0, ls=(0, (5, 3)), alpha=0.8)
     ax_t.annotate(f"nightly display window, {night_min / 60.0:.1f} h",
-                  xy=(0.02, night_min), xycoords=("axes fraction", "data"),
-                  xytext=(0, 4), textcoords="offset points", color=INK, fontsize=7.5)
+                  xy=(0.03, night_min), xycoords=("axes fraction", "data"),
+                  xytext=(0, -5), textcoords="offset points", va="top",
+                  color=INK, fontsize=7.5)
     ax_t.axvline(a_c, color=INK2, lw=1.0, ls=":")
-    ax_t.annotate(r"$A_c$: $\hat{K}\to 1$," "\nsynchrony impossible",
-                  xy=(a_c, 0.06), xycoords=("data", "axes fraction"),
-                  xytext=(-5, 0), textcoords="offset points", ha="right",
-                  color=INK2, fontsize=7.5)
     ax_t.set_yscale("log")
     ax_t.set_ylabel(r"$t_{\mathrm{sync}}$  (min)")
     ax_t.set_title("Artificial light pushes the population toward threshold\n"
                    r"$K_{\mathrm{eff}}=K_0(1-A)$,  $D=D_{\max}A$,  "
                    r"$\hat{K}=K_{\mathrm{eff}}/2(\gamma+D)$")
     ax_t.legend(loc="center left")
-    # The night window is never the binding constraint on this grid, so say
-    # so on the figure rather than leaving the dashed line to imply it is.
-    ax_t.annotate("the nights that do synchronise still do so in minutes;\n"
-                  "the population fails by never resolving at all\n"
-                  "(lower panel), not by running out of night",
-                  xy=(0.97, 0.90), xycoords="axes fraction", ha="right",
-                  va="top", color=INK2, fontsize=7.5)
 
     ax_s.plot(intensity, s["duty"][order], "o-", color=RAMP3[2], mfc="white",
-              mew=1.2, label="duty cycle $S$")
+              mew=1.2, label="duty cycle $S$ (of run time)")
     ax_s.plot(intensity, s["censored"][order], "s--", color=CAT[1], mfc="white",
-              mew=1.2, label="fraction censored")
+              mew=1.2, label="censored (of realisations)")
     ax_s.axvline(a_c, color=INK2, lw=1.0, ls=":")
     ax_s.set_ylim(-0.05, 1.08)
     ax_s.set_xlabel("artificial-light intensity $A$")
     ax_s.set_ylabel("fraction")
     ax_s.legend(loc="center left")
+    # Both lower-panel curves are fractions in [0, 1], but their denominators differ --
+    # run time against realisations -- so the caption says so rather than letting the
+    # shared axis imply one scale. Figure 09 splits the same pair across two panels;
+    # here they are kept together because their crossing at A_c is the point.
+    caption = (f"Dotted line: $A_c = {a_c:.2f}$, where "
+               r"$K_0(1-A) = 2(\gamma + D_{\max}A)$, so $\hat{K} \to 1$ and synchrony "
+               "becomes impossible.\nLower panel: the duty cycle is a fraction of run "
+               "time; censored is a fraction of realisations.")
+    fig.text(0.5, 0.0, caption, ha="center", va="top", color=INK2, fontsize=7.5)
     save(fig, "11_alan_threshold")
 
     if verbose:

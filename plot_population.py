@@ -151,12 +151,9 @@ def figure_coherence(cache: dict, meta: dict) -> None:
                  f"\n{i_c_measured:.3f} measured",
                  xy=(i_c_analytic, 0.705), xytext=(5, 0),
                  textcoords="offset points", color=INK2, fontsize=7.5, va="top")
-    top.annotate("synchrony measurable,\npopulation declining",
-                 xy=(0.5 * (i_c_measured + 1.0), 0.115), ha="center", va="center",
-                 color=INK, fontsize=8)
     top.set_ylabel("nightly coherence")
     top.set_ylim(0.0, 0.78)
-    top.set_title("(a) coherence and the two thresholds")
+    top.set_title("(a) Coherence and the two thresholds")
     top.legend(loc="lower left", fontsize=7.5)
     top.tick_params(labelbottom=False)
 
@@ -184,7 +181,7 @@ def figure_coherence(cache: dict, meta: dict) -> None:
                  fontsize=7, va="bottom")
     res.set_ylim(lo, hi)
     res.set_xlabel(r"light intensity $I / I_{\max}$")
-    res.set_ylabel(r"$-\,r_\infty$", fontsize=8)
+    res.set_ylabel(r"measured $-\,r_\infty$", fontsize=8)
     res.set_xlim(0.0, 1.02)
 
     # -- right: the K - I degeneracy.
@@ -203,7 +200,7 @@ def figure_coherence(cache: dict, meta: dict) -> None:
                        label=rf"$K = {k / pm.K_CRITICAL:.1f}\,K_c$")
     right.set_xlabel(r"effective coupling $(K - I) / K_c$")
     right.set_ylabel(r"night average $\langle r\rangle$")
-    right.set_title(r"(b) the phase layer sees only $K - I$")
+    right.set_title(r"(b) The phase layer sees only $K - I$")
     right.legend(loc="lower right", fontsize=7.5)
 
     save(fig, "13_coherence_vs_light")
@@ -252,7 +249,7 @@ def figure_trajectories(cache: dict, meta: dict) -> None:
     ax.set_ylabel(r"population $N_n / N_{\max}$")
     ax.set_xlim(0.0, 120.0)
     ax.set_ylim(-0.02, 1.02)
-    ax.set_title(r"population under the exact yearly logistic map")
+    ax.set_title(r"Population under the exact yearly logistic map")
     leg = ax.legend(loc="center right", fontsize=7.5,
                     title=r"$I/I_{\max}$   $g$ (yr$^{-1}$)",
                     title_fontsize=7.5)
@@ -309,30 +306,26 @@ def figure_window(cache: dict, meta: dict) -> None:
             label=r"$I_c(r^\ast)$ closed form")
     ax.plot([], [], color=CAT[1], lw=1.8, label=r"$I_c(r^\ast)$ simulated")
 
-    ax.plot([0.0], [r_doomed], marker="o", ms=5.0, color=INK, zorder=4)
-    ax.annotate(rf"$r^\ast = \sqrt{{1-K_c/K}} = {r_doomed:.3f}$:" "\n"
-                r"doomed even unlit",
-                xy=(0.0, r_doomed), xytext=(7, 7), textcoords="offset points",
-                color=INK, fontsize=7.5, va="bottom")
+    ax.plot([0.0], [r_doomed], marker="o", ms=5.0, color=INK, ls="none", zorder=4,
+            label=rf"$r^\ast = \sqrt{{1-K_c/K}} = {r_doomed:.3f}$: doomed unlit")
 
     ax.axvline(1.0, color=INK2, ls=":", lw=1.0, zorder=1)
-    ax.annotate(r"$I_{\max}$: synchrony ends", xy=(1.0, 0.17), xytext=(-4, 0),
+    ax.annotate(r"$I_{\max}$: synchrony ends", xy=(1.0, 0.55), xytext=(-4, 0),
                 textcoords="offset points", ha="right", color=INK2, fontsize=8)
-    ax.axhline(r_star, color=INK2, ls=(0, (4, 2)), lw=1.0, zorder=1)
     i_c_measured = measured_threshold(main["i_over_imax"], main["r_bar_mean"], r_star)
     ax.plot([i_c_measured], [r_star], marker="o", ms=6.5, mfc="white", mec=INK,
             mew=1.4, zorder=5)
-    ax.annotate(rf"$r^\ast = {r_star:.3f}$, the runs of fig. 13-15",
+    ax.annotate(rf"$r^\ast = {r_star:.3f}$, the run of fig. 13",
                 xy=(i_c_measured, r_star), xytext=(-8, -14),
                 textcoords="offset points", ha="right", color=INK, fontsize=8)
-    ax.annotate("population persists", xy=(0.14, 0.26), color=INK, fontsize=9)
-    ax.annotate("population collapses", xy=(0.60, 0.82), color=INK, fontsize=9)
+    ax.annotate("population persists", xy=(0.26, 0.36), color=INK, fontsize=9)
+    ax.annotate("population collapses", xy=(0.60, 0.82), color=RAMP5[4], fontsize=9)
 
     ax.set_xlabel(r"light intensity $I / I_{\max}$")
     ax.set_ylabel(r"persistence threshold $r^\ast = -\beta/\alpha$")
     ax.set_xlim(0.0, 1.04)
     ax.set_ylim(rs.min(), rs.max())
-    ax.set_title("where synchrony survives the light and the population does not")
+    ax.set_title("Where synchrony survives the light and the population does not")
     ax.legend(loc="lower left", fontsize=7.5)
     save(fig, "16_persistence_window")
 
