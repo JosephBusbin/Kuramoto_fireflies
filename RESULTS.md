@@ -39,7 +39,8 @@ Two cautions about $r$ that matter for reading every figure:
 ### Notation
 
 One table for the whole document. $\omega$ is reserved for frequency throughout, and the
-per-capita growth rate of §8 is written $g$, never $\gamma$.
+per-capita growth rate of §8 is written $g$, never $\gamma$. The spurious-stimulus rate
+of §7.6 is $\lambda_s$, never bare $\lambda$, which is the linear growth rate.
 
 | symbol | meaning |
 |---|---|
@@ -58,6 +59,8 @@ per-capita growth rate of §8 is written $g$, never $\gamma$.
 | $t_{\mathrm{sync}}$ | time to synchronization |
 | $S$ | synchronized duty cycle |
 | $A$, $A_c$, $A_{\mathrm{night}}$ | light intensity; mathematical and nightly thresholds |
+| $\lambda_s$, $Z(\phi)$ | spurious-stimulus rate; the phase response to one stimulus |
+| $\langle Z\rangle$, $\langle Z^2\rangle$ | its moments: drift $\lambda_s\langle Z\rangle$, diffusion $D = \tfrac{\lambda_s}{2}\langle Z^2\rangle$ |
 | $N$ | population size in oscillators |
 | | *extension 2* |
 | $\Theta_i$ | phase of oscillator $i$ in the two-layer model |
