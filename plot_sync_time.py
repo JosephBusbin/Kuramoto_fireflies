@@ -25,7 +25,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-import noisy_mean_field as nmf
 import sync_time as st
 
 FIGURES = Path(__file__).parent / "figures"
@@ -156,56 +155,6 @@ def figure_lnN(payload: dict, meta: dict, verbose: bool) -> None:
 
 
 # ----------------------------------------------------------------------------------
-# 08: the noise collapse test
-# ----------------------------------------------------------------------------------
-
-def figure_collapse(payload: dict, meta: dict, verbose: bool) -> None:
-    s = st.series(payload, "ladder_b")
-    ratios = np.unique(s["d_over_gamma"])
-    fig, (ax_raw, ax_col) = plt.subplots(1, 2, figsize=(8.4, 3.6))
-
-    for idx, ratio in enumerate(ratios):
-        sel = (s["d_over_gamma"] == ratio) & (s["resolvable"] > 0.9)
-        colour = RAMP5[min(idx, len(RAMP5) - 1)]
-        label = rf"$D={ratio:g}\gamma$"
-        ax_raw.errorbar(s["n"][sel], s["t_median"][sel],
-                        yerr=asymmetric_errors(s["t_median"][sel], s["t_q25"][sel],
-                                               s["t_q75"][sel]),
-                        fmt="o-", color=colour, mfc="white", mew=1.2,
-                        elinewidth=0.8, capsize=2, label=label)
-        ax_col.plot(s["n"][sel], s["two_lambda"][sel] * s["t_median"][sel],
-                    "o-", color=colour, mfc="white", mew=1.2, label=label)
-
-    for ax in (ax_raw, ax_col):
-        ax.set_xscale("log")
-        ax.set_xlabel(r"population size $N$")
-    ax_raw.set_ylabel(r"$t_{\mathrm{sync}}$  (s)")
-    ax_raw.set_title("Raw time: noise makes it $\\it{faster}$")
-    ax_col.set_ylabel(r"$2\lambda\, t_{\mathrm{sync}}$  (dimensionless)")
-    ax_col.set_title(r"Rescaled by the system's own rate")
-    ax_col.legend(loc="upper left", ncol=2)
-    ax_raw.annotate("at fixed $\\hat{K}$, raising $D$ raises $K_c$\n"
-                    "and so raises $K$: the absolute rate\n"
-                    r"$2\lambda = 2(\gamma+D)(\hat{K}-1)$ grows",
-                    xy=(0.96, 0.92), xycoords="axes fraction", ha="right", va="top",
-                    color=INK2, fontsize=7.5)
-    fig.suptitle(r"Collapse test: does $2\lambda\,t_{\mathrm{sync}}$ "
-                 r"vs. $\ln N$ fall on one line?", y=1.02)
-    save(fig, "08_sync_time_collapse")
-
-    if verbose:
-        print("\n  collapse: 2*lambda*t_sync at the ladder extremes")
-        for ratio in ratios:
-            sel = (s["d_over_gamma"] == ratio) & (s["resolvable"] > 0.9)
-            scaled = s["two_lambda"][sel] * s["t_median"][sel]
-            order = np.argsort(s["n"][sel])
-            if scaled.size:
-                print(f"    D={ratio:4.2f}g: N={s['n'][sel][order][0]:>7.0f} -> "
-                      f"{scaled[order][0]:5.2f}   "
-                      f"N={s['n'][sel][order][-1]:>7.0f} -> {scaled[order][-1]:5.2f}")
-
-
-# ----------------------------------------------------------------------------------
 # 09: duty cycle and censoring -- where small-N intermittency shows up
 # ----------------------------------------------------------------------------------
 
@@ -250,61 +199,6 @@ def figure_duty(payload: dict, meta: dict, verbose: bool) -> None:
                 f"N={int(nn)}: S={dd:.2f}/c={cc:.2f}"
                 for nn, dd, cc in zip(s["n"][sel][order][:3], s["duty"][sel][order][:3],
                                       s["censored"][sel][order][:3])))
-
-
-# ----------------------------------------------------------------------------------
-# 10: critical slowing down
-# ----------------------------------------------------------------------------------
-
-def figure_critical_slowing(payload: dict, meta: dict, verbose: bool) -> None:
-    s = st.series(payload, "k_hat")
-    sizes = np.unique(s["n"])
-    fig, ax = plt.subplots(figsize=(5.6, 3.8))
-
-    for idx, n in enumerate(sizes):
-        sel = (s["n"] == n) & (s["resolvable"] > 0.9)
-        order = np.argsort(s["k_hat"][sel])
-        colour = RAMP3[min(idx, len(RAMP3) - 1)]
-        excess = s["k_hat"][sel][order] - 1.0
-        ax.errorbar(excess, s["t_median"][sel][order],
-                    yerr=asymmetric_errors(s["t_median"][sel][order],
-                                           s["t_q25"][sel][order],
-                                           s["t_q75"][sel][order]),
-                    fmt="o-", color=colour, mfc="white", mew=1.2, elinewidth=0.8,
-                    capsize=2, label=rf"$N={int(n)}$")
-
-    # The divergence is (K_hat - 1)^-1: it comes from the Stuart-Landau normal form,
-    # so it survives noise with modified coefficients and is not an Ott-Antonsen
-    # artefact.
-    sel = (s["n"] == sizes[-1]) & (s["resolvable"] > 0.9)
-    if sel.any():
-        anchor_x = float((s["k_hat"][sel] - 1.0).min())
-        anchor_y = float(s["t_median"][sel][np.argmin(s["k_hat"][sel])])
-        ref_x = np.array([anchor_x, 4.0])
-        ax.plot(ref_x, anchor_y * anchor_x / ref_x, color=INK, lw=1.0,
-                ls=(0, (5, 3)), alpha=0.7, label=r"$(\hat{K}-1)^{-1}$")
-
-    ax.set_xscale("log")
-    ax.set_yscale("log")
-    ax.set_xlabel(r"$\hat{K} - 1$   (distance above threshold)")
-    ax.set_ylabel(r"$t_{\mathrm{sync}}$  (s)")
-    ax.set_title("Critical slowing down near threshold")
-    ax.legend(loc="lower left")
-    ax.annotate("nearly all the variation in sync time\n"
-                r"lives in $\hat{K}\in[1,10]$; raising $K$ further"
-                "\nbuys shorter runs and nothing else",
-                xy=(0.97, 0.93), xycoords="axes fraction", ha="right", va="top",
-                color=INK2, fontsize=7.5)
-    save(fig, "10_critical_slowing")
-
-    if verbose:
-        print("\n  critical slowing: t_sync against K_hat")
-        for n in sizes:
-            sel = (s["n"] == n) & (s["resolvable"] > 0.9)
-            order = np.argsort(s["k_hat"][sel])
-            print(f"    N={int(n):>6}: " + "  ".join(
-                f"K={k:.2f}:{t:7.1f}s" for k, t in
-                zip(s["k_hat"][sel][order], s["t_median"][sel][order])))
 
 
 # ----------------------------------------------------------------------------------
@@ -385,90 +279,6 @@ def figure_alan(payload: dict, meta: dict, verbose: bool) -> None:
 
 
 # ----------------------------------------------------------------------------------
-# 12: the hierarchy -- spectral decay, and the noisy transition curve
-# ----------------------------------------------------------------------------------
-
-def figure_hierarchy(verbose: bool) -> None:
-    payload, meta = nmf.load_cache()
-    fig, (ax_spec, ax_curve) = plt.subplots(1, 2, figsize=(8.4, 3.6))
-
-    k_hats = payload["spectrum__k_hat"]
-    kappas = payload["spectrum__kappa"]
-    for idx, (k_hat, kappa) in enumerate(zip(k_hats, kappas)):
-        a = payload[f"spectrum_{idx}__a"]
-        exact = payload[f"spectrum_{idx}__exact"]
-        n = np.arange(1, a.size + 1)
-        colour = RAMP3[min(idx, len(RAMP3) - 1)]
-        ax_spec.plot(n, exact, "-", color=colour, lw=1.3, alpha=0.85)
-        ax_spec.plot(n, np.maximum(a, 1e-18), "o", color=colour, mfc="white",
-                     mew=1.2, ms=4.5,
-                     label=rf"$\hat{{K}}={k_hat:g}$, $\kappa={kappa:.1f}$")
-        ax_spec.axvline(0.5 * kappa, color=colour, lw=0.8, ls=":", alpha=0.7)
-
-    ax_spec.set_yscale("log")
-    ax_spec.set_ylim(1e-17, 3.0)
-    ax_spec.set_xlabel(r"mode index $n$")
-    ax_spec.set_ylabel(r"$|a_n|$")
-    ax_spec.set_title(r"Factorial decay: $a_n \sim (\kappa/2)^n/n!$")
-    ax_spec.legend(loc="lower left")
-    ax_spec.annotate("lines: exact $I_n(\\kappa)/I_0(\\kappa)$\n"
-                     "markers: integrated hierarchy\n"
-                     r"dotted: $n=\kappa/2$, where decay begins",
-                     xy=(0.97, 0.95), xycoords="axes fraction", ha="right", va="top",
-                     color=INK2, fontsize=7.5)
-
-    ax_curve.plot(payload["gamma0__k_hat"], payload["gamma0__r_exact"], "-",
-                  color=INK, lw=1.2, alpha=0.8,
-                  label=r"exact, $\gamma=0$: $r=I_1/I_0$")
-    ax_curve.plot(payload["gamma0__k_hat"], payload["gamma0__r"], "o", color=INK,
-                  mfc="white", mew=1.2, ms=4.5, label=r"integrated, $\gamma=0$")
-    ratios = np.unique(payload["stage2__d_over_gamma"])
-    for idx, ratio in enumerate(ratios):
-        sel = payload["stage2__d_over_gamma"] == ratio
-        order = np.argsort(payload["stage2__k_hat"][sel])
-        ax_curve.plot(payload["stage2__k_hat"][sel][order],
-                      payload["stage2__r"][sel][order], "s-",
-                      color=RAMP5[min(idx, len(RAMP5) - 1)], mfc="white", mew=1.0,
-                      ms=4.0, lw=1.2, label=rf"$D={ratio:g}\gamma$, $\gamma>0$")
-    k_grid = np.linspace(1.0, payload["gamma0__k_hat"].max(), 200)
-    ax_curve.plot(k_grid, np.sqrt(1.0 - 1.0 / k_grid), color=INK, lw=1.0,
-                  ls=(0, (5, 3)), alpha=0.6,
-                  label=r"Ott-Antonsen $\sqrt{1-1/\hat{K}}$")
-    ax_curve.set_xlabel(r"$\hat{K} = K/K_c$,   $K_c = 2(\gamma+D)$")
-    ax_curve.set_ylabel(r"stationary $r$")
-    ax_curve.set_title("Noise is gentler on coherence\nthan frequency spread")
-    ax_curve.legend(loc="lower right", fontsize=7)
-    save(fig, "12_hierarchy")
-
-    if verbose:
-        print("\n  hierarchy vs. exact von Mises self-consistency (gamma = 0)")
-        err = np.abs(payload["gamma0__r"] - payload["gamma0__r_exact"])
-        above = payload["gamma0__k_hat"] > 1.0 + 1e-9
-        print(f"    worst |integrated - exact|, K_hat > 1: {err[above].max():.2e}")
-        # At and below threshold the exact stationary state is r = 0, and the
-        # approach to it is not exponential -- at K_hat = 1 exactly it is
-        # algebraic (critical slowing down), so a finite integration window
-        # leaves a residue. That residue is physics, not solver error, so it
-        # is reported separately rather than folded into the accuracy figure.
-        for k_hat, residue in zip(payload["gamma0__k_hat"][~above],
-                                  payload["gamma0__r"][~above]):
-            print(f"    K_hat = {k_hat:.2f} (exact r = 0): decaying transient "
-                  f"still at r = {residue:.4f} when integration stopped")
-        print("    stationary r at K_hat = 2:")
-        idx2 = int(np.argmin(np.abs(payload["gamma0__k_hat"] - 2.0)))
-        print(f"      gamma = 0 (pure noise):            "
-              f"{payload['gamma0__r_exact'][idx2]:.5f}")
-        for ratio in ratios:
-            sel = ((payload["stage2__d_over_gamma"] == ratio)
-                   & (np.abs(payload["stage2__k_hat"] - 2.0) < 1e-9))
-            if sel.any():
-                print(f"      gamma > 0, D = {ratio:4.2f} gamma:          "
-                      f"{float(payload['stage2__r'][sel][0]):.5f}")
-        print(f"      D = 0 (pure frequency spread, OA): "
-              f"{np.sqrt(0.5):.5f}")
-
-
-# ----------------------------------------------------------------------------------
 # Driver
 # ----------------------------------------------------------------------------------
 
@@ -481,11 +291,8 @@ def main(argv: list[str] | None = None) -> int:
     payload, meta = st.load_cache()
     print("Rendering extension 1 figures into figures/")
     figure_lnN(payload, meta, args.show)
-    figure_collapse(payload, meta, args.show)
     figure_duty(payload, meta, args.show)
-    figure_critical_slowing(payload, meta, args.show)
     figure_alan(payload, meta, args.show)
-    figure_hierarchy(args.show)
     return 0
 
 

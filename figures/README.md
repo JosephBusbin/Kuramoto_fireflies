@@ -55,20 +55,33 @@ blue/yellow speckle. Watch the mp4 for this scene; the png is a thumbnail, not t
 | `05_prc_bifurcation.{mp4,png}` | PRC sweep, mean over seeds with $\pm 1$ SD band |
 | `06_prc_shape_comparison.{mp4,png}` | symmetric PRC vs. asymmetric PRC vs. sine |
 
-## The extension figures, 07-16
+## The extension figures
 
-Everything above concerns the six Manim renders. Figures 07-12 (extension 1) and 13-16
-(extension 2) are **not** Manim output and `make_figures.py` does not know about them:
-they are matplotlib, written straight into this directory as `.pdf` for typesetting and
-`.png` for the markdown, and they regenerate from cached sweeps without re-solving.
+Everything above concerns the six Manim renders. The extension figures are **not** Manim
+output and `make_figures.py` does not know about them: they are matplotlib, written straight
+into this directory as `.pdf` for typesetting and `.png` for the markdown, and they
+regenerate from cached sweeps without re-solving.
 
 ```bash
-python ../plot_sync_time.py --show   # 07-12, from data/sync_time.npz + noisy_mean_field.npz
-python ../plot_population.py         # 13-16, from data/population_model.npz
+python ../plot_sync_time.py --show   # 07, 09, 11 from data/sync_time.npz
+python ../plot_population.py         # 13, 14, 16 from data/population_model.npz
 ```
 
-Both read their caches and will tell you which `--compute` to run if one is missing. The
-staleness guard described above does not apply to them; regenerating is cheap, so if in
+| file | content |
+|---|---|
+| `07_sync_time_lnN.{pdf,png}` | $t_{\mathrm{sync}}$ vs. $N$, both initial-condition protocols, against the closed form |
+| `09_duty_cycle.{pdf,png}` | duty cycle and censored fraction vs. $N$ — where intermittency appears |
+| `11_alan_threshold.{pdf,png}` | sync time vs. artificial-light intensity, against the length of the night |
+| `13_coherence_vs_light.{pdf,png}` | night-averaged and plateau coherence vs. $I$; and the $K-I$ collapse |
+| `14_population_trajectories.{pdf,png}` | $N_n$ vs. year for a ladder of intensities |
+| `16_persistence_window.{pdf,png}` | the $(I, r^\ast)$ plane — synchrony survives the light, the population does not |
+
+**The numbering has gaps on purpose.** Figures 08, 10, 12 and 15 belong to the longer
+treatment on the `extended` branch, which `main` deliberately does not carry. Numbers were
+left in place rather than closed up so that the two branches agree about what each figure is.
+
+Both scripts read their caches and will tell you which `--compute` to run if one is missing.
+The staleness guard described above does not apply to them; regenerating is cheap, so if in
 doubt, re-run the two commands.
 
 ## Current status

@@ -130,51 +130,14 @@ Fed a trajectory whose answer is known analytically, the detector returns that a
 
 ### 9. The constructed common-$r_0$ start is exact at every $N$
 
-The secondary protocol needs the *same* $r_0$ at every $N$, which sampling cannot deliver: a random draw at $N = 5$ lands at $r \approx 0.886/\sqrt 5 = 0.40$, so a common low $r_0$ is simply unavailable by sampling. Placing the phases at von Mises quantiles and solving for the concentration does reach it, because the $0.886/\sqrt N$ floor is a property of *random* draws, not a bound on $r$.
+The secondary protocol needs the *same* $r_0$ at every $N$, which sampling cannot deliver: a random draw at $N = 5$ lands at $r \approx 0.886/\sqrt 5 = 0.40$, so a common low $r_0$ is simply unavailable by sampling. Placing the phases at the quantiles of a bell-shaped circular distribution (von Mises) and solving for its width does reach it, because the $0.886/\sqrt N$ floor is a property of *random* draws, not a bound on $r$.
 
 - Worst $|r - r_0|$ over all 12 ladder sizes and $r_0 \in \{0.02, 0.05, 0.2\}$: **2.15e-16**
 
-- Worst $|r|$ for the $\kappa = 0$ limit (a perfect $N$-gon, $r = 0$): **1.27e-16**
+- Worst $|r|$ for the zero-width limit (a perfect $N$-gon, $r = 0$): **1.27e-16**
 
 
-### 10. The noisy hierarchy against the exact von Mises state
-
-Ott-Antonsen does not survive noise. Substituting $a_n = \alpha^n$ into the moment hierarchy and dividing by $n\alpha^{n-1}$ gives
-
-$$\dot\alpha = (i\omega - nD)\alpha + \tfrac{K}{2}(Z - \bar Z\alpha^2),$$
-
-in which every term is independent of $n$ except the diffusion one, so the geometric manifold is invariant if and only if $D = 0$. With identical frequencies the hierarchy does have an exact stationary state -- a von Mises density, $\rho \propto e^{\kappa\cos\theta}$ with $\kappa = Kr/D$, whose moments are $a_n = I_n(\kappa)/I_0(\kappa)$ and whose first moment satisfies $r = I_1(Kr/D)/I_0(Kr/D)$.
-
-| $\hat K$ | $r$ exact | $\kappa$ | $M$ | $\mid\Delta r\mid$ | worst $\mid\Delta a_n\mid$ | $\mid$RHS$\mid$ interior |
-|---|---|---|---|---|---|---|
-| 1.25 | 0.5897079878 | 1.474 | 16 | 6.0e-15 | 5.7e-13 | 1.0e-17 |
-| 1.5 | 0.7241587176 | 2.172 | 16 | 3.0e-15 | 2.6e-12 | 2.8e-17 |
-| 2.0 | 0.8314620248 | 3.326 | 16 | 1.4e-15 | 4.6e-13 | 4.2e-17 |
-| 5.0 | 0.9455421864 | 9.455 | 27 | 3.3e-16 | 5.9e-13 | 1.1e-16 |
-
-Checking every mode rather than only $r$ costs one extra line and validates the entire spectrum. The interior residual is floating-point noise, so the von Mises moments are an exact fixed point of the hierarchy by the Bessel recurrence $I_{n-1} - I_{n+1} = (2n/\kappa)I_n$, not merely a close one.
-
-
-### 11. The hierarchy is converged, and the quadrature is exact
-
-The frequency integral uses $\omega = \gamma\tan u$, which turns a Lorentzian into a *uniform* density in $u$, so an open midpoint rule with equal weights $1/N_\omega$ integrates against $g$ with no truncation of the frequency axis -- which matters, because a Lorentzian's tails carry real probability mass. Tested against the exact identity $\mathbb{E}[1/(1+(\omega/a\gamma)^2)] = a/(a+1)$:
-
-- $N_\omega = 50$: worst error **6.53e-10**
-- $N_\omega = 100$: worst error **2.22e-16**
-- $N_\omega = 200$: worst error **1.11e-16**
-
-Convergence of the stationary $|Z|$ at $D = 0.5\gamma$, $\hat K = 2$ (reference $M=32$, $N_\omega=100$: $0.7472320$):
-
-| $M$ | $N_\omega$ | $r$ | deviation |
-|---|---|---|---|
-| 16 | 100 | 0.7472320 | 2.0e-10 |
-| 32 | 50 | 0.7472274 | 4.6e-06 |
-| 32 | 100 | 0.7472320 | 0.0e+00 |
-
-$M = 16$ is already converged, as the factorial-decay rule $M \gtrsim 2\kappa$ predicts at $\kappa \approx 9$ here. The expensive limit is $D \to 0$, where $\kappa$ diverges -- and that is exactly where Ott-Antonsen is exact and should be used instead.
-
-
-### 12. The stochastic integrator, and the incoherent floor
+### 10. The stochastic integrator, and the incoherent floor
 
 With $K = 0$ and identical frequencies every phase is a Wiener process, so $\mathrm{Var}(\theta) = 2Dt$ exactly. This is what pins down the $\sqrt{2D\,\mathrm{d}t}$ increment; a mis-scaled one would pass every qualitative eyeball test and corrupt every noisy result. Measured over 200,000 walkers at $D = 0.3$, $\mathrm{d}t = 0.01$:
 
@@ -193,20 +156,7 @@ For $N$ uniform random phases $Nr^2 \to \mathrm{Exp}(1)$, hence $\mathbb{E}[r^2]
 | 1000 | 0.00100 | 0.00100 | 0.02796 | 0.02802 |
 
 
-### 13. The finite-$N$ ensemble meets the infinite-$N$ hierarchy
-
-Part A and Part B integrate particles; the hierarchy integrates a density. They are separate codepaths with separate conventions, and at matched $(\hat K, D, \gamma)$ with $N = 5000$ they must agree:
-
-| $D/\gamma$ | $\hat K$ | finite $N=5000$ | hierarchy | rel. diff |
-|---|---|---|---|---|
-| 0.5 | 2.0 | 0.74194 | 0.74723 | 7.09e-03 |
-| 1.0 | 2.0 | 0.76211 | 0.76789 | 7.53e-03 |
-| 0.5 | 1.5 | 0.61863 | 0.62627 | 1.22e-02 |
-
-The residual is a finite-size offset of order $N^{-1/2}$ with two competing sources. Sampling $r$ from $N$ oscillators biases it upward, by the $0.886/\sqrt N$ chance coherence in quadrature; but a finite draw from a Lorentzian has a heavy-tailed empirical spread that is usually wider than $\gamma$, which biases it down. Measured, the second wins by about one percent, so the ensemble sits slightly *below* the continuum value rather than above it.
-
-
-### 14. The yearly map is the logistic solved exactly
+### 11. The yearly map is the logistic solved exactly
 
 The population layer advances one year with the closed-form solution of $\dot N = gN(1-N/N_{\max})$,
 
@@ -223,7 +173,7 @@ rather than with an Euler step. Checked against `solve_ivp` at $\texttt{rtol}=10
 The invariance row is the one worth having. For $g<0$ and $N>N_{\max}$ both factors of $gN(1-N/N_{\max})$ are negative, so $\dot N>0$ and the solution diverges in finite time; the exact map reproduces that where it is real and never leaves the interval where it is not. An Euler step has no such guarantee &mdash; it sends $N$ negative from inside the interval once $|g| \gtrsim 1.4$, and this model runs at $g \in [-1, 0.73]$.
 
 
-### 15. The light thresholds satisfy their defining equations
+### 12. The light thresholds satisfy their defining equations
 
 $I_c$ and $I_{\max}$ are derived by hand, so they are checked against the conditions they come from rather than against a number: at $I_c$ the closed-form coherence equals $r^\ast$ exactly, at $I_{\max}$ it is zero, the gap matches $K_c r^{\ast 2}/(1-r^{\ast 2})$, and $\hat K(I_c) = 1/(1-r^{\ast 2})$. Worst over 25 combinations of $K$ and $r^\ast$:
 
@@ -238,7 +188,7 @@ $I_c$ and $I_{\max}$ are derived by hand, so they are checked against the condit
 $I_c < I_{\max}$ in every case, which is the window the extension is about. The drift also depends on $K$ and $I$ only through $K-I$, to $1.4e-17$ &mdash; so the two-parameter sweep really is one-dimensional.
 
 
-### 16. The simulated collapse meets the closed-form threshold
+### 13. The simulated collapse meets the closed-form threshold
 
 The population layer is fed a simulated night; the threshold it is compared against is algebra. At $K = 2K_c$ the closed form puts the sign change of $g$ at $I/I_{\max} = 0.500$:
 

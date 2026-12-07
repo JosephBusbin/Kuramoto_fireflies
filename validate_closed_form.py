@@ -3,7 +3,7 @@
 Animations are only as trustworthy as the solvers behind them, so every claim this
 repository makes that *can* be checked against a closed form is checked here.
 
-Four independent checks:
+Thirteen independent checks. Checks 1-5 cover the three base models:
 
   1. The swept steady-state order parameter against the exact Ott-Antonsen result
      r_inf = sqrt(1 - 2*gamma/K), using the very same sweep function that renders
@@ -16,8 +16,10 @@ Four independent checks:
      invariant rather than a place for them to silently drift apart.
   4. The Gaussian critical coupling Kc = 2/(pi*g(0)) = 2*sigma*sqrt(2*pi)/pi, both
      algebraically and by simulating the finite-N ensemble either side of it.
+  5. Vector-valued solving and the uniform output grid, against free rotation at
+     K = 0 where every phase is known exactly.
 
-Checks 6-13 cover extension 1 (time to synchronization, and noise):
+Checks 6-10 cover extension 1 (time to synchronization, and noise):
 
   6. sync_time.py's copy of the mean-field right-hand side against the one the 3D
      scene runs, so the duplication cannot silently drift.
@@ -26,17 +28,19 @@ Checks 6-13 cover extension 1 (time to synchronization, and noise):
      exact r(t) -- this validates the criterion itself, not just a solver.
   9. The constructed common-r0 initial condition, which must hit its target r exactly
      at every N in the ladder, N = 5 included.
- 10. The noisy hierarchy at gamma = 0 against the exact von Mises stationary state,
-     mode by mode: a_n = I_n(K r/D)/I_0(K r/D). Checking every mode rather than only
-     r is barely more code and tests the whole spectrum.
- 11. Convergence of the hierarchy in its two discretization parameters, and the
-     Lorentzian frequency quadrature against an exact integral identity.
- 12. Euler-Maruyama's noise scaling, against the exact free-diffusion result
+ 10. Euler-Maruyama's noise scaling, against the exact free-diffusion result
      Var(theta) = 2*D*t, plus the finite-N incoherent floor E[r^2] = 1/N.
- 13. The finite-N noisy ensemble against the infinite-N hierarchy at matched
-     parameters. This is the only check that compares two independent codepaths with
-     each other rather than against theory, so it is the one that would catch a
-     mismatch between the two halves of the study.
+
+Checks 11-13 cover extension 2 (coherence as a demographic rate):
+
+ 11. The yearly map against solve_ivp on the same logistic ODE, and that it keeps N
+     inside [0, N_max] for either sign of g. This is the load-bearing one: an Euler
+     step of the same ODE fails it on both criteria.
+ 12. The two light-threshold identities, and the exactness of the K - I degeneracy
+     in the phase layer's drift.
+ 13. The simulated collapse threshold against the closed-form I_c. This is the only
+     check that compares two independent codepaths with each other rather than
+     against theory, so it is the one that would catch the two layers disagreeing.
 
 Run it with:
 
@@ -63,7 +67,6 @@ import kuramoto_ord_par_sim as sim_ord_par
 
 # Extension 1. These two import no Manim, so they are cheap; the checks below are what
 # makes their duplication of the mean-field right-hand side a tested invariant.
-import noisy_mean_field as nmf
 import population_model as pm
 import sync_time as st
 
@@ -625,166 +628,27 @@ def check_constructed_initial_condition() -> tuple[bool, list[str], list[str]]:
     passed = max(worst, worst_ngon) <= 1.0e-12
     lines.append(f"  worst |r(constructed) - r0| over the ladder = {worst:.2e} "
                  f"(at N={worst_n})")
-    lines.append(f"  worst |r| for the kappa=0 N-gon              = {worst_ngon:.2e} "
+    lines.append(f"  worst |r| for the zero-width limit          = {worst_ngon:.2e} "
                  f"(tol 1e-12) {'OK' if passed else 'FAIL'}")
     table.append("### 9. The constructed common-$r_0$ start is exact at every $N$\n")
     table.append(
         "The secondary protocol needs the *same* $r_0$ at every $N$, which sampling "
         "cannot deliver: a random draw at $N = 5$ lands at $r \\approx 0.886/\\sqrt 5 "
         "= 0.40$, so a common low $r_0$ is simply unavailable by sampling. Placing the "
-        "phases at von Mises quantiles and solving for the concentration does reach "
+        "phases at the quantiles of a bell-shaped circular distribution (von Mises) "
+        "and solving for its width does reach "
         "it, because the $0.886/\\sqrt N$ floor is a property of *random* draws, not a "
         "bound on $r$.\n"
     )
     table.append(f"- Worst $|r - r_0|$ over all 12 ladder sizes and "
                  f"$r_0 \\in \\{{0.02, 0.05, 0.2\\}}$: **{worst:.2e}**\n")
-    table.append(f"- Worst $|r|$ for the $\\kappa = 0$ limit (a perfect $N$-gon, "
+    table.append(f"- Worst $|r|$ for the zero-width limit (a perfect $N$-gon, "
                  f"$r = 0$): **{worst_ngon:.2e}**\n")
     return passed, lines, table
 
 
 # ----------------------------------------------------------------------------------
-# Check 10: the noisy hierarchy against the exact von Mises state, mode by mode
-# ----------------------------------------------------------------------------------
-
-def check_von_mises_stationary() -> tuple[bool, list[str], list[str]]:
-    """At gamma = 0 the stationary moments are a_n = I_n(K r/D)/I_0(K r/D), exactly."""
-    lines: list[str] = []
-    table: list[str] = []
-    d_noise = 0.5 * nmf.GAMMA_REF
-    worst_r = 0.0
-    worst_mode = 0.0
-    worst_fixed = 0.0
-    rows = []
-    for k_hat in (1.25, 1.5, 2.0, 5.0):
-        k_coupling = k_hat * nmf.k_critical(d_noise)
-        r_exact = nmf.stationary_r(k_coupling, d_noise)
-        kappa = k_coupling * r_exact / d_noise
-        n_modes = nmf.suggested_truncation(k_coupling, d_noise, r_exact)
-        _, a = nmf.solve_hierarchy(k_coupling, d_noise, n_modes=n_modes)
-        exact = nmf.von_mises_moments(kappa, n_modes)
-        err_r = abs(float(a[-1, 0]) - r_exact)
-        err_mode = float(np.max(np.abs(a[-1] - exact)))
-        # The exact moments must also be a fixed point of the right-hand side. Only
-        # the top two modes feel the truncation, so the interior is checked separately.
-        residual = nmf.hierarchy_rhs(0.0, exact, k_coupling, d_noise)
-        err_fixed = float(np.max(np.abs(residual[:-2])))
-        worst_r = max(worst_r, err_r)
-        worst_mode = max(worst_mode, err_mode)
-        worst_fixed = max(worst_fixed, err_fixed)
-        rows.append((k_hat, r_exact, kappa, n_modes, err_r, err_mode, err_fixed))
-
-    passed = worst_r <= 1.0e-8 and worst_mode <= 1.0e-8 and worst_fixed <= TOL_EXACT
-    lines.append(f"  worst |r_integrated - r_exact|     = {worst_r:.2e}")
-    lines.append(f"  worst |a_n - I_n/I_0| over modes   = {worst_mode:.2e}")
-    lines.append(f"  worst |RHS(exact)| in the interior = {worst_fixed:.2e} "
-                 f"{'OK' if passed else 'FAIL'}")
-    table.append("### 10. The noisy hierarchy against the exact von Mises state\n")
-    table.append(
-        "Ott-Antonsen does not survive noise. Substituting $a_n = \\alpha^n$ into the "
-        "moment hierarchy and dividing by $n\\alpha^{n-1}$ gives\n"
-    )
-    table.append(
-        "$$\\dot\\alpha = (i\\omega - nD)\\alpha + \\tfrac{K}{2}"
-        "(Z - \\bar Z\\alpha^2),$$\n"
-    )
-    table.append(
-        "in which every term is independent of $n$ except the diffusion one, so the "
-        "geometric manifold is invariant if and only if $D = 0$. With identical "
-        "frequencies the hierarchy does have an exact stationary state -- a von Mises "
-        "density, $\\rho \\propto e^{\\kappa\\cos\\theta}$ with $\\kappa = Kr/D$, whose "
-        "moments are $a_n = I_n(\\kappa)/I_0(\\kappa)$ and whose first moment satisfies "
-        "$r = I_1(Kr/D)/I_0(Kr/D)$.\n"
-    )
-    table.append("| $\\hat K$ | $r$ exact | $\\kappa$ | $M$ | $\\mid\\Delta r\\mid$ | "
-                 "worst $\\mid\\Delta a_n\\mid$ | $\\mid$RHS$\\mid$ interior |")
-    table.append("|---|---|---|---|---|---|---|")
-    for k_hat, r_exact, kappa, n_modes, err_r, err_mode, err_fixed in rows:
-        table.append(f"| {k_hat} | {r_exact:.10f} | {kappa:.3f} | {n_modes} | "
-                     f"{err_r:.1e} | {err_mode:.1e} | {err_fixed:.1e} |")
-    table.append("")
-    table.append(
-        "Checking every mode rather than only $r$ costs one extra line and validates "
-        "the entire spectrum. The interior residual is floating-point noise, so the "
-        "von Mises moments are an exact fixed point of the hierarchy by the Bessel "
-        "recurrence $I_{n-1} - I_{n+1} = (2n/\\kappa)I_n$, not merely a close one.\n"
-    )
-    return passed, lines, table
-
-
-# ----------------------------------------------------------------------------------
-# Check 11: discretization convergence, and the frequency quadrature
-# ----------------------------------------------------------------------------------
-
-def check_hierarchy_convergence() -> tuple[bool, list[str], list[str]]:
-    """Doubling M or N_omega must not move the answer; the quadrature must be exact."""
-    lines: list[str] = []
-    table: list[str] = []
-
-    # The tan substitution maps a Lorentzian of half-width gamma onto a uniform density
-    # in u, so equal-weight midpoint nodes integrate against g with no tail error. The
-    # identity E[1/(1 + (omega/(a*gamma))^2)] = a/(a+1) is exact for any a > 0.
-    quad_rows = []
-    worst_quad = 0.0
-    for n_omega in (50, 100, 200):
-        nodes = nmf.lorentzian_nodes(nmf.GAMMA_REF, n_omega)
-        errs = [abs(float(np.mean(1.0 / (1.0 + (nodes / (a * nmf.GAMMA_REF)) ** 2)))
-                    - a / (a + 1.0))
-                for a in (0.5, 1.0, 2.0, 5.0)]
-        quad_rows.append((n_omega, max(errs)))
-        if n_omega >= 100:
-            worst_quad = max(worst_quad, max(errs))
-
-    d_noise = 0.5 * nmf.GAMMA_REF
-    k_coupling = 2.0 * nmf.k_critical(d_noise, nmf.GAMMA_REF)
-    reference = nmf.stationary_r_omega(k_coupling, d_noise, nmf.GAMMA_REF,
-                                       n_modes=32, n_omega=100)
-    conv_rows = []
-    worst_conv = 0.0
-    for n_modes, n_omega in ((16, 100), (32, 50), (32, 100)):
-        r = nmf.stationary_r_omega(k_coupling, d_noise, nmf.GAMMA_REF,
-                                   n_modes=n_modes, n_omega=n_omega)
-        dev = abs(r - reference)
-        conv_rows.append((n_modes, n_omega, r, dev))
-        worst_conv = max(worst_conv, dev)
-
-    passed = worst_quad <= 1.0e-12 and worst_conv <= 1.0e-4
-    lines.append(f"  worst quadrature error at N_omega >= 100 = {worst_quad:.2e} "
-                 f"(tol 1e-12)")
-    lines.append(f"  worst deviation on halving M or N_omega  = {worst_conv:.2e} "
-                 f"(tol 1e-4) {'OK' if passed else 'FAIL'}")
-    table.append("### 11. The hierarchy is converged, and the quadrature is exact\n")
-    table.append(
-        "The frequency integral uses $\\omega = \\gamma\\tan u$, which turns a "
-        "Lorentzian into a *uniform* density in $u$, so an open midpoint rule with "
-        "equal weights $1/N_\\omega$ integrates against $g$ with no truncation of the "
-        "frequency axis -- which matters, because a Lorentzian's tails carry real "
-        "probability mass. Tested against the exact identity "
-        "$\\mathbb{E}[1/(1+(\\omega/a\\gamma)^2)] = a/(a+1)$:\n"
-    )
-    for n_omega, err in quad_rows:
-        table.append(f"- $N_\\omega = {n_omega}$: worst error **{err:.2e}**")
-    table.append("")
-    table.append(
-        f"Convergence of the stationary $|Z|$ at $D = 0.5\\gamma$, $\\hat K = 2$ "
-        f"(reference $M=32$, $N_\\omega=100$: ${reference:.7f}$):\n"
-    )
-    table.append("| $M$ | $N_\\omega$ | $r$ | deviation |")
-    table.append("|---|---|---|---|")
-    for n_modes, n_omega, r, dev in conv_rows:
-        table.append(f"| {n_modes} | {n_omega} | {r:.7f} | {dev:.1e} |")
-    table.append("")
-    table.append(
-        "$M = 16$ is already converged, as the factorial-decay rule "
-        "$M \\gtrsim 2\\kappa$ predicts at $\\kappa \\approx 9$ here. The expensive "
-        "limit is $D \\to 0$, where $\\kappa$ diverges -- and that is exactly where "
-        "Ott-Antonsen is exact and should be used instead.\n"
-    )
-    return passed, lines, table
-
-
-# ----------------------------------------------------------------------------------
-# Check 12: Euler-Maruyama's noise scaling, and the finite-N incoherent floor
+# Check 10: Euler-Maruyama's noise scaling, and the finite-N incoherent floor
 # ----------------------------------------------------------------------------------
 
 def check_euler_maruyama_scaling() -> tuple[bool, list[str], list[str]]:
@@ -832,7 +696,7 @@ def check_euler_maruyama_scaling() -> tuple[bool, list[str], list[str]]:
                  f"(tol 2e-2)")
     lines.append(f"  worst relative error in E[r^2] = 1/N       : {worst_floor:.2e} "
                  f"(tol 3e-2) {'OK' if passed else 'FAIL'}")
-    table.append("### 12. The stochastic integrator, and the incoherent floor\n")
+    table.append("### 10. The stochastic integrator, and the incoherent floor\n")
     table.append(
         "With $K = 0$ and identical frequencies every phase is a Wiener process, so "
         "$\\mathrm{Var}(\\theta) = 2Dt$ exactly. This is what pins down the "
@@ -860,68 +724,8 @@ def check_euler_maruyama_scaling() -> tuple[bool, list[str], list[str]]:
 
 
 # ----------------------------------------------------------------------------------
-# Check 13: the finite-N ensemble against the infinite-N hierarchy
+# Check 11: the yearly map is the logistic solved exactly, not Euler-stepped
 # ----------------------------------------------------------------------------------
-
-def check_finite_meets_infinite() -> tuple[bool, list[str], list[str]]:
-    """Large-N Euler-Maruyama ensembles against the hierarchy at matched parameters.
-
-    The only check here that compares two independent codepaths with each other rather
-    than against a formula, and therefore the only one that would catch the two halves
-    of the study disagreeing about what K_hat, D or the normalization mean.
-    """
-    lines: list[str] = []
-    table: list[str] = []
-    rows = []
-    worst = 0.0
-    for d_ratio, k_hat in ((0.5, 2.0), (1.0, 2.0), (0.5, 1.5)):
-        d_noise = d_ratio * st.GAMMA
-        k_coupling = st.coupling_from_k_hat(k_hat, st.GAMMA, d_noise)
-        tau = st.relaxation_time(k_coupling, st.GAMMA, d_noise)
-        _, r = st.solve_part_b(5000, k_hat, d_noise, seeds=4, seed=20260214)
-        tail = r[int(0.75 * r.shape[0]):]
-        finite = float(tail.mean())
-        infinite = nmf.stationary_r_omega(k_coupling, d_noise, st.GAMMA,
-                                          n_modes=nmf.N_MODES_DEFAULT,
-                                          n_omega=nmf.DEFAULT_N_OMEGA)
-        # Two finite-N effects pull in opposite directions and neither is small
-        # enough to ignore: sampling r from N oscillators biases it upward by
-        # roughly the incoherent floor in quadrature, while a finite draw from a
-        # Lorentzian has a heavy-tailed empirical spread that is usually wider
-        # than gamma. Measured, the second wins by about 1%, so the tolerance
-        # admits an O(1/sqrt(N)) discrepancy of either sign.
-        rel = abs(finite - infinite) / infinite
-        worst = max(worst, rel)
-        rows.append((d_ratio, k_hat, finite, infinite, rel, tau))
-
-    passed = worst <= 2.0e-2
-    for d_ratio, k_hat, finite, infinite, rel, _ in rows:
-        lines.append(f"  D={d_ratio}*gamma K_hat={k_hat}: finite-N {finite:.5f} vs "
-                     f"hierarchy {infinite:.5f}  rel {rel:.2e}")
-    lines.append(f"  (tol 2e-2) {'OK' if passed else 'FAIL'}")
-    table.append("### 13. The finite-$N$ ensemble meets the infinite-$N$ hierarchy\n")
-    table.append(
-        "Part A and Part B integrate particles; the hierarchy integrates a density. "
-        "They are separate codepaths with separate conventions, and at matched "
-        "$(\\hat K, D, \\gamma)$ with $N = 5000$ they must agree:\n"
-    )
-    table.append("| $D/\\gamma$ | $\\hat K$ | finite $N=5000$ | hierarchy | rel. diff |")
-    table.append("|---|---|---|---|---|")
-    for d_ratio, k_hat, finite, infinite, rel, _ in rows:
-        table.append(f"| {d_ratio} | {k_hat} | {finite:.5f} | {infinite:.5f} | "
-                     f"{rel:.2e} |")
-    table.append("")
-    table.append(
-        "The residual is a finite-size offset of order $N^{-1/2}$ with two competing "
-        "sources. Sampling $r$ from $N$ oscillators biases it upward, by the "
-        "$0.886/\\sqrt N$ chance coherence in quadrature; but a finite draw from a "
-        "Lorentzian has a heavy-tailed empirical spread that is usually wider than "
-        "$\\gamma$, which biases it down. Measured, the second wins by about one "
-        "percent, so the ensemble sits slightly *below* the continuum value rather "
-        "than above it.\n"
-    )
-    return passed, lines, table
-
 
 def check_logistic_year_exact() -> tuple[bool, list[str], list[str]]:
     """The yearly map is the logistic solved, not Euler-stepped.
@@ -990,7 +794,7 @@ def check_logistic_year_exact() -> tuple[bool, list[str], list[str]]:
                  f"{'yes' if invariant else 'NO, escaped at g=' + str(escaped)}")
     lines.append(f"  (tol 1e-9) {'OK' if passed else 'FAIL'}")
 
-    table.append("### 14. The yearly map is the logistic solved exactly\n")
+    table.append("### 11. The yearly map is the logistic solved exactly\n")
     table.append(
         "The population layer advances one year with the closed-form solution of "
         "$\\dot N = gN(1-N/N_{\\max})$,\n\n"
@@ -1017,6 +821,10 @@ def check_logistic_year_exact() -> tuple[bool, list[str], list[str]]:
     )
     return passed, lines, table
 
+
+# ----------------------------------------------------------------------------------
+# Check 12: the two light thresholds satisfy their own definitions
+# ----------------------------------------------------------------------------------
 
 def check_threshold_algebra() -> tuple[bool, list[str], list[str]]:
     """The closed-form light thresholds satisfy the equations that define them.
@@ -1070,7 +878,7 @@ def check_threshold_algebra() -> tuple[bool, list[str], list[str]]:
     lines.append(f"  I_c < I_max at every (K, r*) tried: {'yes' if ordered else 'NO'}")
     lines.append(f"  (tol 1e-12) {'OK' if passed else 'FAIL'}")
 
-    table.append("### 15. The light thresholds satisfy their defining equations\n")
+    table.append("### 12. The light thresholds satisfy their defining equations\n")
     table.append(
         "$I_c$ and $I_{\\max}$ are derived by hand, so they are checked against the "
         "conditions they come from rather than against a number: at $I_c$ the "
@@ -1092,6 +900,10 @@ def check_threshold_algebra() -> tuple[bool, list[str], list[str]]:
     )
     return passed, lines, table
 
+
+# ----------------------------------------------------------------------------------
+# Check 13: the simulated collapse meets the closed-form prediction
+# ----------------------------------------------------------------------------------
 
 def check_population_meets_phase() -> tuple[bool, list[str], list[str]]:
     """The simulated collapse sits where the algebra says, up to the finite-N offset.
@@ -1156,7 +968,7 @@ def check_population_meets_phase() -> tuple[bool, list[str], list[str]]:
     lines.append(f"  |plateau - r_inf| / r_inf = {worst_offset:.2e} "
                  f"(tol 1.2e-1) {'OK' if passed else 'FAIL'}")
 
-    table.append("### 16. The simulated collapse meets the closed-form threshold\n")
+    table.append("### 13. The simulated collapse meets the closed-form threshold\n")
     table.append(
         "The population layer is fed a simulated night; the threshold it is compared "
         "against is algebra. At $K = 2K_c$ the closed form puts the sign change of "
@@ -1219,10 +1031,7 @@ CHECKS = (
     ("Exact Bernoulli transient", check_bernoulli_transient),
     ("Sync-time criterion recovers the closed form", check_sync_time_criterion),
     ("Constructed common-r0 start is exact", check_constructed_initial_condition),
-    ("Noisy hierarchy vs. exact von Mises state", check_von_mises_stationary),
-    ("Hierarchy convergence and frequency quadrature", check_hierarchy_convergence),
     ("Euler-Maruyama scaling and incoherent floor", check_euler_maruyama_scaling),
-    ("Finite-N ensemble vs. infinite-N hierarchy", check_finite_meets_infinite),
     # Extension 2: coherence as a demographic rate.
     ("Yearly map is the logistic solved exactly", check_logistic_year_exact),
     ("Light thresholds satisfy their definitions", check_threshold_algebra),

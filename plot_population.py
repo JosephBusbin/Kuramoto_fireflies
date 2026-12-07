@@ -1,6 +1,6 @@
-"""Figures 13-16: coherence as a demographic rate.
+"""Figures 13, 14 and 16: coherence as a demographic rate.
 
-Reads data/population_model.npz and writes figures/13..16 as .pdf and .png. No
+Reads data/population_model.npz and writes figures/13, 14 and 16 as .pdf and .png. No
 solving happens here -- if the cache is missing, run
 
     python population_model.py --compute
@@ -265,7 +265,7 @@ def figure_trajectories(cache: dict, meta: dict) -> None:
 
 
 # ----------------------------------------------------------------------------------
-# 15: years to collapse
+# The exact collapse-time constant -- shared by the tables in RESULTS.md section 8
 # ----------------------------------------------------------------------------------
 
 def collapse_constant(meta: dict) -> float:
@@ -279,100 +279,6 @@ def collapse_constant(meta: dict) -> float:
     a = meta["n_start"] / meta["n_max"]
     f = meta["collapse_fraction"]
     return -float(np.log(f * (1.0 - a) / (a * (1.0 - f))))
-
-
-def figure_collapse_time(cache: dict, meta: dict) -> None:
-    main = block(cache, "main")
-    r_star = meta["r_star"]
-    i_c_analytic = float(main["i_critical_analytic"][0]) / float(main["i_max"][0])
-    i_c_measured = measured_threshold(main["i_over_imax"], main["r_bar_mean"], r_star)
-    const = collapse_constant(meta)
-
-    ratio = main["i_over_imax"]
-    med = main["t_collapse_median"]
-    bars = asymmetric_errors(med, main["t_collapse_q25"], main["t_collapse_q75"])
-    # Every seed doomed means the median is taken over a complete sample. Where some
-    # seeds grow, the collapse times that exist are the unluckiest draws only, so the
-    # median is a biased subsample -- those points are shown hollow and left out of
-    # the fit rather than dropped, because the bias is itself the near-threshold story.
-    complete = (main["fraction_growing"] == 0.0) & np.isfinite(med)
-    partial = (~complete) & np.isfinite(med)
-
-    fig, (left, right) = plt.subplots(1, 2, figsize=(9.4, 4.0))
-
-    # -- (a) the critical slowing, against both definitions of the threshold.
-    for label, i_c, colour in ((r"$I_c$ closed form", i_c_analytic, CAT[0]),
-                               (r"$I_c$ measured", i_c_measured, CAT[1])):
-        x = ratio - i_c
-        slope, _ = fit_power_slope(x, med, complete)
-        keep = complete & (x > 0.0)
-        left.errorbar(x[keep], med[keep], yerr=bars[:, keep], fmt="o", color=colour,
-                      ms=5.0, lw=1.0, capsize=2, zorder=3,
-                      label=rf"{label}: slope ${slope:+.2f}$")
-        keep = partial & (x > 0.0)
-        left.errorbar(x[keep], med[keep], yerr=bars[:, keep], fmt="o", mfc="white",
-                      mec=colour, ecolor=colour, ms=5.0, lw=1.0, capsize=2, zorder=2)
-
-    x_ref = np.array([0.02, 0.6])
-    anchor = (np.nanmedian(med[complete] * (ratio[complete] - i_c_measured))
-              if complete.any() else float("nan"))
-    if np.isfinite(anchor):
-        left.plot(x_ref, anchor / x_ref, color=INK, ls=(0, (5, 2)), lw=1.2, zorder=1,
-                  label=r"$(I-I_c)^{-1}$, predicted")
-    left.axhline(meta["horizon_years"], color=INK2, ls=":", lw=1.0, zorder=1)
-    left.annotate(rf"{meta['horizon_years']:.0f}-year horizon",
-                  xy=(0.55, meta["horizon_years"]), xytext=(0, 4),
-                  textcoords="offset points", ha="right", color=INK2, fontsize=8)
-    left.annotate("hollow: only the unluckiest\nseeds collapse", xy=(0.022, 4.2),
-                  color=INK2, fontsize=7.5, va="bottom")
-    left.set_xscale("log")
-    left.set_yscale("log")
-    left.set_xlabel(r"excess light $(I - I_c) / I_{\max}$")
-    left.set_ylabel("median years to collapse")
-    left.set_title("(a) critical slowing of the collapse")
-    left.legend(loc="upper right", fontsize=7.5)
-
-    # -- (b) the exact law the divergence comes from, over every doomed realization.
-    t_seeds = main["t_collapse_seeds"]
-    g_seeds = main["g_seeds"]
-    doomed = np.isfinite(t_seeds) & (g_seeds < 0.0)
-    g_abs = np.abs(g_seeds[doomed])
-    product = t_seeds[doomed] * g_abs
-    right.plot(g_abs, product, "o", color=CAT[0], ms=4.0, alpha=0.75, zorder=3,
-               label=rf"{doomed.sum()} collapsing realizations")
-    span = np.linspace(0.0, g_abs.max() * 1.05, 200)
-    right.plot(span, np.full_like(span, const), color=INK, lw=1.5, zorder=2,
-               label=rf"exact: $|g|\,t = {const:.4f}$")
-    # The measurement records collapse at the first whole year below the line, so each
-    # t is rounded up by half a step on average. That is a known, computable bias, not
-    # a tolerance -- drawing it is what turns the offset into a confirmation.
-    step = meta["years_per_step"]
-    right.fill_between(span, const, const + step * span, color=RAMP5[0],
-                       alpha=0.35, lw=0, zorder=1,
-                       label="rounding bracket: $+0$ to $+1$ step")
-    right.plot(span, const + 0.5 * step * span, color=INK,
-               ls=(0, (5, 2)), lw=1.2, zorder=2,
-               label=r"$+\frac{1}{2}$ step, expected")
-    right.set_xlabel(r"decline rate $|g|$ (yr$^{-1}$)")
-    right.set_ylabel(r"$|g| \times$ years to collapse")
-    right.set_xlim(0.0, g_abs.max() * 1.05)
-    right.set_title("(b) the population layer is exact")
-    right.legend(loc="upper left", fontsize=7.5)
-
-    fig.tight_layout()
-    save(fig, "15_years_to_collapse")
-    for label, i_c in (("closed form", i_c_analytic), ("measured", i_c_measured)):
-        slope, _ = fit_power_slope(ratio - i_c, med, complete)
-        print(f"  slope against I - I_c ({label} I_c): {slope:+.3f} "
-              f"[predicted -1, {int(complete.sum())} points]")
-    resid = product - 0.5 * step * g_abs
-    print(f"  |g|*t over {doomed.sum()} doomed runs: raw {product.mean():.4f}, "
-          f"rounding-corrected {resid.mean():.4f}, exact {const:.4f} "
-          f"({resid.mean() / const - 1:+.4f} relative)")
-    where = (product - const) / (step * g_abs)
-    print(f"  all inside the rounding bracket: "
-          f"{bool((where >= 0.0).all() and (where <= 1.0).all())}; position spans "
-          f"{where.min():.3f} to {where.max():.3f}, mean {where.mean():.3f}")
 
 
 # ----------------------------------------------------------------------------------
@@ -452,7 +358,6 @@ def main() -> None:
           f"{' (QUICK)' if meta['quick'] else ''}")
     figure_coherence(cache, meta)
     figure_trajectories(cache, meta)
-    figure_collapse_time(cache, meta)
     figure_window(cache, meta)
 
 
