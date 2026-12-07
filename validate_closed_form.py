@@ -203,7 +203,7 @@ def check_mean_field_identity() -> tuple[bool, list[str], list[str]]:
         f"  max|O(N) - O(N^2)| over N in (5, 50, 500) = {worst:.2e} "
         f"(tol {TOL_EXACT:.0e}) {'OK' if passed else 'FAIL'}"
     )
-    table.append("### 2. The $\\mathcal{O}(N)$ mean-field shortcut is exact\n")
+    table.append("### 2. The order-N mean-field shortcut is exact\n")
     table.append(
         "`kuramoto_mean_field_ode` evaluates the coupling as "
         "$K(R_y\\cos\\theta_i - R_x\\sin\\theta_i)$ instead of summing "
@@ -288,7 +288,7 @@ def check_gaussian_threshold() -> tuple[bool, list[str], list[str]]:
     table.append(
         "For a Gaussian frequency spread the threshold is "
         "$K_c = 2/(\\pi g(0))$ with $g(0) = 1/(\\sigma\\sqrt{2\\pi})$, i.e. "
-        "$K_c = 2\\sigma\\sqrt{2\\pi}/\\pi \\approx 1.5958\\,\\sigma$. This is **not** the "
+        "$K_c = 2\\sigma\\sqrt{2\\pi}/\\pi \\approx 1.5958\\sigma$. This is **not** the "
         "Lorentzian $K_c = 2\\gamma$ used by the $N \\to \\infty$ scenes.\n"
     )
     table.append("| $\\sigma$ | $2/(\\pi g(0))$ | $2\\sigma\\sqrt{2\\pi}/\\pi$ | difference |")
@@ -530,8 +530,8 @@ def check_bernoulli_transient() -> tuple[bool, list[str], list[str]]:
         "$u = r^{-2}$, so the whole transient is known in closed form:\n"
     )
     table.append(
-        "$$r(t) = \\frac{r_0\\,r_\\infty}"
-        "{\\sqrt{r_0^2 + (r_\\infty^2 - r_0^2)\\,e^{-2\\lambda t}}},"
+        "$$r(t) = \\frac{r_0 r_\\infty}"
+        "{\\sqrt{r_0^2 + (r_\\infty^2 - r_0^2) e^{-2\\lambda t}}},"
         "\\qquad \\lambda = \\frac{K}{2}-\\gamma,\\quad "
         "r_\\infty = \\sqrt{1 - 2\\gamma/K}.$$\n"
     )
@@ -588,7 +588,7 @@ def check_sync_time_criterion() -> tuple[bool, list[str], list[str]]:
     )
     table.append(
         "$$t_\\epsilon = \\frac{1}{2\\lambda}"
-        "\\ln\\!\\left[\\frac{r_\\infty^2/r_0^2 - 1}{(1-\\epsilon)^{-2} - 1}\\right].$$\n"
+        "\\ln\\left[\\frac{r_\\infty^2/r_0^2 - 1}{(1-\\epsilon)^{-2} - 1}\\right].$$\n"
     )
     table.append(
         f"- Worst relative error when the detector is run on the exact $r(t)$ over 12 "
@@ -630,7 +630,7 @@ def check_constructed_initial_condition() -> tuple[bool, list[str], list[str]]:
                  f"(at N={worst_n})")
     lines.append(f"  worst |r| for the zero-width limit          = {worst_ngon:.2e} "
                  f"(tol 1e-12) {'OK' if passed else 'FAIL'}")
-    table.append("### 9. The constructed common-$r_0$ start is exact at every $N$\n")
+    table.append("### 9. The constructed common r0 start is exact at every N\n")
     table.append(
         "The secondary protocol needs the *same* $r_0$ at every $N$, which sampling "
         "cannot deliver: a random draw at $N = 5$ lands at $r \\approx 0.886/\\sqrt 5 "
@@ -700,7 +700,7 @@ def check_euler_maruyama_scaling() -> tuple[bool, list[str], list[str]]:
     table.append(
         "With $K = 0$ and identical frequencies every phase is a Wiener process, so "
         "$\\mathrm{Var}(\\theta) = 2Dt$ exactly. This is what pins down the "
-        "$\\sqrt{2D\\,\\mathrm{d}t}$ increment; a mis-scaled one would pass every "
+        "$\\sqrt{2D\\mathrm{d}t}$ increment; a mis-scaled one would pass every "
         "qualitative eyeball test and corrupt every noisy result. Measured over "
         f"{n_walkers:,} walkers at $D = {d_noise}$, $\\mathrm{{d}}t = {dt}$:\n"
     )
@@ -975,14 +975,14 @@ def check_population_meets_phase() -> tuple[bool, list[str], list[str]]:
         f"$g$ at $I/I_{{\\max}} = {analytic_ratio:.3f}$:\n"
     )
     table.append("| $I/I_{\\max}$ | closed-form $r_\\infty$ | simulated plateau | "
-                 "night average | $g$ (yr$^{-1}$) |")
+                 "night average | $g$ (per year) |")
     table.append("|---|---|---|---|---|")
     for ratio, r_inf, r_tail, r_bar, g in rows:
         table.append(f"| {ratio:.2f} | {r_inf:.4f} | {r_tail:.4f} | {r_bar:.4f} | "
                      f"{g:+.4f} |")
     table.append("")
     table.append(
-        "Two finite-$N$ effects separate the two sides, and they are reported "
+        "Two finite $N$ effects separate the two sides, and they are reported "
         "separately because only one of them has a sign that three seeds can "
         "resolve. The **night average** sits below the **plateau** at all three "
         "intensities, and must: the average runs over the whole display window and "
@@ -996,11 +996,11 @@ def check_population_meets_phase() -> tuple[bool, list[str], list[str]]:
         "The **plateau's own** offset from $r_\\infty$ is a different animal: an "
         "$\\mathcal{O}(N^{-1/2})$ finite-size effect whose sign changes with "
         "distance from threshold. In the sweep of &sect;8 it is negative at all "
-        "fifteen points with $\\hat K > 1.3$, averaging $-0.8\\%$ &mdash; "
+        "fifteen points with $\\hat K > 1.3$, averaging $-0.8$% &mdash; "
         "established by the consistency of the fifteen and not by any one of them, "
         "since each point's deficit is smaller than its own standard error &mdash; "
         "and turns sharply positive inside the finite-size critical region near "
-        "$I_{\\max}$, reaching $+48\\%$ at $\\hat K = 1.02$ where "
+        "$I_{\\max}$, reaching $+48$% at $\\hat K = 1.02$ where "
         "$\\sqrt N(\\hat K - 1) = 0.63$. At the three seeds used here it is "
         "within scatter of zero, so this check bounds its magnitude and does not "
         "assert its sign.\n"
@@ -1010,7 +1010,7 @@ def check_population_meets_phase() -> tuple[bool, list[str], list[str]]:
         f"crossing: interpolating $g$ through the three points puts it at "
         f"$I/I_{{\\max}} = {crossing:.3f}$ against the closed form's "
         f"{analytic_ratio:.3f}. The eight-seed sweep of &sect;8 resolves the same "
-        "shift as $-0.025\\,I_{\\max}$, of which about half is the "
+        "shift as $-0.025 I_{\\max}$, of which about half is the "
         "night-averaging gap above and about half the plateau deficit.\n"
     )
     return passed, lines, table

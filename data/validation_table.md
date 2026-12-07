@@ -49,7 +49,7 @@ Rows marked `*` lie within 0.15 of $K_c$. Max error away from $K_c$: **6.60e-04*
 The larger error immediately above $K_c$ is **critical slowing down**, not a solver defect. The linear growth rate there is $K/2 - \gamma \to 0$, so a trajectory launched from $r_0 = 0.01$ has not finished converging by $t_{\max} = 120$. Integrating longer shrinks the gap; nothing else does.
 
 
-### 2. The $\mathcal{O}(N)$ mean-field shortcut is exact
+### 2. The order-N mean-field shortcut is exact
 
 `kuramoto_mean_field_ode` evaluates the coupling as $K(R_y\cos\theta_i - R_x\sin\theta_i)$ instead of summing $\frac{K}{N}\sum_j \sin(\theta_j - \theta_i)$ directly. Compared against the brute-force double sum at random states:
 
@@ -68,7 +68,7 @@ This is floating-point noise, so the shortcut is an identity rather than an appr
 
 ### 4. The Gaussian critical coupling
 
-For a Gaussian frequency spread the threshold is $K_c = 2/(\pi g(0))$ with $g(0) = 1/(\sigma\sqrt{2\pi})$, i.e. $K_c = 2\sigma\sqrt{2\pi}/\pi \approx 1.5958\,\sigma$. This is **not** the Lorentzian $K_c = 2\gamma$ used by the $N \to \infty$ scenes.
+For a Gaussian frequency spread the threshold is $K_c = 2/(\pi g(0))$ with $g(0) = 1/(\sigma\sqrt{2\pi})$, i.e. $K_c = 2\sigma\sqrt{2\pi}/\pi \approx 1.5958\sigma$. This is **not** the Lorentzian $K_c = 2\gamma$ used by the $N \to \infty$ scenes.
 
 | $\sigma$ | $2/(\pi g(0))$ | $2\sigma\sqrt{2\pi}/\pi$ | difference |
 |---|---|---|---|
@@ -110,7 +110,7 @@ With $K = 0$ the oscillators decouple and $\theta_i(t) = \theta_i(0) + \omega_i 
 
 $\dot r = (K/2-\gamma)r - (K/2)r^3$ is a Bernoulli equation, linearized by $u = r^{-2}$, so the whole transient is known in closed form:
 
-$$r(t) = \frac{r_0\,r_\infty}{\sqrt{r_0^2 + (r_\infty^2 - r_0^2)\,e^{-2\lambda t}}},\qquad \lambda = \frac{K}{2}-\gamma,\quad r_\infty = \sqrt{1 - 2\gamma/K}.$$
+$$r(t) = \frac{r_0 r_\infty}{\sqrt{r_0^2 + (r_\infty^2 - r_0^2) e^{-2\lambda t}}},\qquad \lambda = \frac{K}{2}-\gamma,\quad r_\infty = \sqrt{1 - 2\gamma/K}.$$
 
 - Worst deviation of the project's solver over 18 combinations of $(K, \gamma, r_0)$: **7.16e-06** (at K=8.0, gamma=0.5, r0=0.05)
 
@@ -121,14 +121,14 @@ Check 1 tests only where the trajectory ends up. This tests the whole path, whic
 
 Inverting the transient above for $r(t_\epsilon) = (1-\epsilon)r_\infty$:
 
-$$t_\epsilon = \frac{1}{2\lambda}\ln\!\left[\frac{r_\infty^2/r_0^2 - 1}{(1-\epsilon)^{-2} - 1}\right].$$
+$$t_\epsilon = \frac{1}{2\lambda}\ln\left[\frac{r_\infty^2/r_0^2 - 1}{(1-\epsilon)^{-2} - 1}\right].$$
 
 - Worst relative error when the detector is run on the exact $r(t)$ over 12 combinations: **3.59e-04** (at K_hat=5.0, gamma=0.5, r0=0.01)
 
 Fed a trajectory whose answer is known analytically, the detector returns that answer, so the measured times are a property of the dynamics and not of the detector.
 
 
-### 9. The constructed common-$r_0$ start is exact at every $N$
+### 9. The constructed common r0 start is exact at every N
 
 The secondary protocol needs the *same* $r_0$ at every $N$, which sampling cannot deliver: a random draw at $N = 5$ lands at $r \approx 0.886/\sqrt 5 = 0.40$, so a common low $r_0$ is simply unavailable by sampling. Placing the phases at the quantiles of a bell-shaped circular distribution (von Mises) and solving for its width does reach it, because the $0.886/\sqrt N$ floor is a property of *random* draws, not a bound on $r$.
 
@@ -139,7 +139,7 @@ The secondary protocol needs the *same* $r_0$ at every $N$, which sampling canno
 
 ### 10. The stochastic integrator, and the incoherent floor
 
-With $K = 0$ and identical frequencies every phase is a Wiener process, so $\mathrm{Var}(\theta) = 2Dt$ exactly. This is what pins down the $\sqrt{2D\,\mathrm{d}t}$ increment; a mis-scaled one would pass every qualitative eyeball test and corrupt every noisy result. Measured over 200,000 walkers at $D = 0.3$, $\mathrm{d}t = 0.01$:
+With $K = 0$ and identical frequencies every phase is a Wiener process, so $\mathrm{Var}(\theta) = 2Dt$ exactly. This is what pins down the $\sqrt{2D\mathrm{d}t}$ increment; a mis-scaled one would pass every qualitative eyeball test and corrupt every noisy result. Measured over 200,000 walkers at $D = 0.3$, $\mathrm{d}t = 0.01$:
 
 | $t$ | measured | $2Dt$ | rel. error |
 |---|---|---|---|
@@ -192,17 +192,17 @@ $I_c < I_{\max}$ in every case, which is the window the extension is about. The 
 
 The population layer is fed a simulated night; the threshold it is compared against is algebra. At $K = 2K_c$ the closed form puts the sign change of $g$ at $I/I_{\max} = 0.500$:
 
-| $I/I_{\max}$ | closed-form $r_\infty$ | simulated plateau | night average | $g$ (yr$^{-1}$) |
+| $I/I_{\max}$ | closed-form $r_\infty$ | simulated plateau | night average | $g$ (per year) |
 |---|---|---|---|---|
 | 0.40 | 0.6124 | 0.6132 | 0.6095 | +0.0557 |
 | 0.50 | 0.5774 | 0.5796 | 0.5757 | -0.0029 |
 | 0.60 | 0.5345 | 0.5389 | 0.5347 | -0.0739 |
 
-Two finite-$N$ effects separate the two sides, and they are reported separately because only one of them has a sign that three seeds can resolve. The **night average** sits below the **plateau** at all three intensities, and must: the average runs over the whole display window and so includes the climb out of incoherence, while the plateau is taken from the final quarter. Because both come from the same realizations the comparison is paired, and it holds at every one of the twenty intensities of &sect;8. That gap is the mechanism by which extension 1's $t_{\mathrm{sync}}$ becomes a demographic cost.
+Two finite $N$ effects separate the two sides, and they are reported separately because only one of them has a sign that three seeds can resolve. The **night average** sits below the **plateau** at all three intensities, and must: the average runs over the whole display window and so includes the climb out of incoherence, while the plateau is taken from the final quarter. Because both come from the same realizations the comparison is paired, and it holds at every one of the twenty intensities of &sect;8. That gap is the mechanism by which extension 1's $t_{\mathrm{sync}}$ becomes a demographic cost.
 
-The **plateau's own** offset from $r_\infty$ is a different animal: an $\mathcal{O}(N^{-1/2})$ finite-size effect whose sign changes with distance from threshold. In the sweep of &sect;8 it is negative at all fifteen points with $\hat K > 1.3$, averaging $-0.8\%$ &mdash; established by the consistency of the fifteen and not by any one of them, since each point's deficit is smaller than its own standard error &mdash; and turns sharply positive inside the finite-size critical region near $I_{\max}$, reaching $+48\%$ at $\hat K = 1.02$ where $\sqrt N(\hat K - 1) = 0.63$. At the three seeds used here it is within scatter of zero, so this check bounds its magnitude and does not assert its sign.
+The **plateau's own** offset from $r_\infty$ is a different animal: an $\mathcal{O}(N^{-1/2})$ finite-size effect whose sign changes with distance from threshold. In the sweep of &sect;8 it is negative at all fifteen points with $\hat K > 1.3$, averaging $-0.8$% &mdash; established by the consistency of the fifteen and not by any one of them, since each point's deficit is smaller than its own standard error &mdash; and turns sharply positive inside the finite-size critical region near $I_{\max}$, reaching $+48$% at $\hat K = 1.02$ where $\sqrt N(\hat K - 1) = 0.63$. At the three seeds used here it is within scatter of zero, so this check bounds its magnitude and does not assert its sign.
 
-The check that the two layers are wired together correctly is the crossing: interpolating $g$ through the three points puts it at $I/I_{\max} = 0.486$ against the closed form's 0.500. The eight-seed sweep of &sect;8 resolves the same shift as $-0.025\,I_{\max}$, of which about half is the night-averaging gap above and about half the plateau deficit.
+The check that the two layers are wired together correctly is the crossing: interpolating $g$ through the three points puts it at $I/I_{\max} = 0.486$ against the closed form's 0.500. The eight-seed sweep of &sect;8 resolves the same shift as $-0.025 I_{\max}$, of which about half is the night-averaging gap above and about half the plateau deficit.
 
 
 **Result: all checks passed.**
