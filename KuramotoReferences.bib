@@ -390,19 +390,20 @@
   doi={10.1002/ece3.4557}
 }
 
-% Co-author surnames, in order, for styles that require the full list: Lewis,
-% Wong, Owens, Fallon, Jepsen, Thancharoen, Wu, De Cock, Novak, Lopez-Palafox,
-% Khoo. Given names beyond the first author were not confirmed in this pass, so
-% the entry uses "and others" rather than guessing initials.
 @article{lewis2020,
-  title={A global perspective on firefly extinction threats},
-  author={Lewis, Sara M. and others},
-  journal={BioScience},
-  volume={70},
-  number={2},
-  pages={157--167},
-  year={2020},
-  doi={10.1093/biosci/biz157}
+    author = {Lewis, Sara M and Wong, Choong Hay and Owens, Avalon C S and Fallon, Candace and Jepsen, Sarina and Thancharoen, Anchana and Wu, Chiahsiung and De Cock, Raphael and Novák, Martin and López-Palafox, Tania and Khoo, Veronica and Reed, J Michael},
+    title = {A Global Perspective on Firefly Extinction Threats},
+    journal = {BioScience},
+    volume = {70},
+    number = {2},
+    pages = {157-167},
+    year = {2020},
+    month = {02},
+    abstract = {Insect declines and their drivers have attracted considerable recent attention. Fireflies and glowworms are iconic insects whose conspicuous bioluminescent courtship displays carry unique cultural significance, giving them economic value as ecotourist attractions. Despite evidence of declines, a comprehensive review of the conservation status and threats facing the approximately 2000 firefly species worldwide is lacking. We conducted a survey of experts from diverse geographic regions to identify the most prominent perceived threats to firefly population and species persistence. Habitat loss, light pollution, and pesticide use were regarded as the most serious threats, although rankings differed substantially across regions. Our survey results accompany a comprehensive review of current evidence concerning the impact of these stressors on firefly populations. We also discuss risk factors likely to increase the vulnerability of certain species to particular threats. Finally, we highlight the need to establish monitoring programs to track long-term population trends for at-risk firefly taxa.},
+    issn = {0006-3568},
+    doi = {10.1093/biosci/biz157},
+    url = {https://doi.org/10.1093/biosci/biz157},
+    eprint = {https://academic.oup.com/bioscience/article-pdf/70/2/157/32814117/biz157.pdf},
 }
 
 @article{verhulst1838,
@@ -429,9 +430,10 @@
   doi={10.1143/PTP.79.39}
 }
 
-% UNVERIFIED -- please confirm volume, article number and DOI. The journal,
-% authors, year and title were confirmed, but the Phys. Rev. E record below was
-% only seen second-hand in another paper's reference list, not at the publisher.
+% Confirmed at the publisher record and on arXiv (1503.06393): Phys. Rev. E 92,
+% 022122 (2015), DOI 10.1103/PhysRevE.92.022122. This is the entry cited for
+% finite-size behaviour of r near threshold, because it treats globally coupled
+% oscillators with a distribution of natural frequencies -- this project's model.
 @article{hong2015,
   title={Finite-size scaling, dynamic fluctuations, and hyperscaling relation
          in the {K}uramoto model},
@@ -442,6 +444,22 @@
   pages={022122},
   year={2015},
   doi={10.1103/PhysRevE.92.022122}
+}
+
+% Not cited. Kept only to record the distinction, because it is an easy paper to
+% mistake for the one above: this is heterogeneity in the COUPLING STRENGTH, not
+% in the natural frequencies, so it is a different model and does not support the
+% critical-rounding statement in RESULTS.md section 8.
+@article{hong2017heterogeneouscoupling,
+  title={Finite-size scaling in the system of coupled oscillators with
+         heterogeneity in coupling strength},
+  author={Hong, Hyunsuk},
+  journal={Physical Review E},
+  volume={96},
+  number={1},
+  pages={012213},
+  year={2017},
+  doi={10.1103/PhysRevE.96.012213}
 }
 
 @article{harris2020numpy,
