@@ -137,8 +137,8 @@ def figure_lnN(payload: dict, meta: dict, verbose: bool) -> None:
     ax.secondary_yaxis("right", functions=(lambda v: v / 60.0,
                                            lambda v: v * 60.0)).set_ylabel("(min)")
     ax.legend(loc="upper left")
-    ax.annotate("solid lines: exact infinite-$N$ closed form,\n"
-                "evaluated at each case's own tolerance",
+    ax.annotate("solid lines: exact infinite $N$ closed form, evaluated at\n"
+                "each case's own starting $r_0$ and measured tolerance",
                 xy=(0.97, 0.06), xycoords="axes fraction", ha="right",
                 color=INK2, fontsize=7.5)
     save(fig, "07_sync_time_lnN")

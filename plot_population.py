@@ -161,7 +161,11 @@ def figure_coherence(cache: dict, meta: dict) -> None:
     r_inf_at = main["r_inf"]
     d_tail = main["r_tail_mean"] - r_inf_at
     d_bar = main["r_bar_mean"] - r_inf_at
-    lo, hi = -0.017, 0.030
+    # The top is clipped on purpose -- one point inside the critical region runs far
+    # above the rest and is labelled with its value instead. The bottom is not: take
+    # the lower limit from the data so no measured point falls off the axes.
+    lo = min(-0.017, float(np.min(d_tail)), float(np.min(d_bar))) - 0.0015
+    hi = 0.030
     # One band rather than twenty bars: the per-point error exceeds the per-point
     # deficit, so bars would read as "unresolved" at every point and hide the fact
     # that every supercritical point falls on the same side of zero.
