@@ -35,9 +35,9 @@
 # MKL's OpenMP runtime really is missing). `MKL_THREADING_LAYER=SEQUENTIAL` is a
 # usable stopgap, but activating properly is the fix.
 #
-# matplotlib is here for extension 1 only. Its results are quantitative -- error
-# bars, log axes, fitted slopes -- and the written report wants vector PDFs, so
-# those figures are plotted rather than animated. The six Manim scenes are
+# matplotlib is here for the extension only. Its results are quantitative -- error
+# bars, a residual strip, a parameter plane -- and the written report wants vector
+# PDFs, so those figures are plotted rather than animated. The six Manim scenes are
 # unaffected and matplotlib is not needed to render any of them.
 #
 # No upper bound on Python: verified working on 3.14.10 with numpy 2.5.4,
