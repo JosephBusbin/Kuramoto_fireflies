@@ -5,11 +5,13 @@ solving happens here -- if the cache is missing, run
 
     python population_model.py --compute
 
-first. The palette, the rcParams and the save helper are imported from
-plot_sync_time so the two extensions' figures are one visual system rather than
-two; nothing about the colour scheme is duplicated or re-chosen here.
+first. The palette, the rcParams, the Agg backend and the save helper all come from
+plot_style, which is the single place the look of a plotted figure is decided;
+nothing about the colour scheme is duplicated or re-chosen here. `plt` is taken from
+there too, so the backend is chosen before pyplot is first touched and the two import
+lines can never be reordered into a bug.
 
-Colour assignment follows the same rule as extension 1. An ordered physical
+Colour assignment follows one rule. An ordered physical
 parameter -- light intensity, the persistence threshold -- gets a single-hue ramp
 from light to dark, because it encodes magnitude and the reader should be able to
 rank the series without consulting the legend. Series identity that is not ordered
@@ -21,13 +23,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
 
+import phase_layer as ph
 import population_model as pm
-from plot_sync_time import (CAT, GRID as GREY, INK, INK2, RAMP3, RAMP5,
-                            asymmetric_errors, save)
+from plot_style import CAT, GRID as GREY, INK, INK2, RAMP3, RAMP5, plt, save
 
 DATA = Path(__file__).parent / "data" / "population_model.npz"
 
@@ -69,13 +70,13 @@ def ramp(n: int) -> list[str]:
 
 
 def r_inf_curve(k_hat) -> np.ndarray:
-    r"""sync_time.r_infinity over an array of $\hat K$.
+    r"""phase_layer.r_infinity over an array of $\hat K$.
 
-    The scalar function in sync_time stays the single authority for the closed form --
-    this calls it elementwise rather than restating the expression, so the curve drawn
-    here cannot drift from the one the validator checks.
+    The scalar function in phase_layer stays the single authority for the closed form
+    -- this calls it elementwise rather than restating the expression, so the curve
+    drawn here cannot drift from the one the validator checks.
     """
-    return np.array([pm.st.r_infinity(float(k)) for k in np.atleast_1d(k_hat)])
+    return np.array([ph.r_infinity(float(k)) for k in np.atleast_1d(k_hat)])
 
 
 def measured_threshold(ratio: np.ndarray, r_bar: np.ndarray,
@@ -296,7 +297,7 @@ def figure_window(cache: dict, meta: dict) -> None:
     i_c_curve = plane["i_critical"] / float(plane["i_max"][0])
     # Above this threshold even an unlit night is too incoherent to sustain the
     # population, so the boundary leaves the plane at I = 0 rather than being clipped.
-    r_doomed = pm.st.r_infinity(float(main["k_coupling"][0]) / pm.K_CRITICAL)
+    r_doomed = ph.r_infinity(float(main["k_coupling"][0]) / pm.K_CRITICAL)
 
     fig, ax = plt.subplots(figsize=(6.6, 4.2))
     # Only the collapsing region is filled. Leaving persistence as bare surface makes

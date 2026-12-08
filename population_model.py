@@ -1,8 +1,8 @@
 """Coherence as a demographic rate: does the population survive the light?
 
-Extension 1 asked how long a swarm takes to synchronize on a given night. This module
-asks what that does to the population over years. It is a two-layer model, and the two
-layers run on time scales three orders of magnitude apart.
+The rest of this repository asks *whether* a swarm synchronizes on a given night. This
+module asks what the answer does to the population over years. It is a two-layer model,
+and the two layers run on time scales three orders of magnitude apart.
 
 The phase layer is the Kuramoto model of the rest of the repository with artificial
 light entering as a coupling reduction,
@@ -12,8 +12,8 @@ light entering as a coupling reduction,
 which is algebraically the same O(N) mean-field form already used and validated here,
 with K replaced by K - I. One intensity I carries both documented light channels at
 once: masking lowers the coupling directly, and stray flash-like stimuli raise the
-phase noise D. The second of those is a coupling reduction in disguise, exactly:
-extension 1 established Kc = 2*(gamma + D), so a system (K, gamma, D) has the same
+phase noise D. The second of those is a coupling reduction in disguise, exactly: the
+noisy threshold is Kc = 2*(gamma + D), so a system (K, gamma, D) has the same
 threshold *and* the same linear growth rate lambda = (K - Kc)/2 as (K - 2D, gamma, 0).
 The identification I <-> I_mask + 2D is therefore exact at linear order. It is not
 exact above threshold -- noise is gentler on coherence than frequency spread, so the
@@ -39,30 +39,32 @@ Three things are worth knowing before reading the code.
 
    and I_c < I_max strictly, the gap being Kc * r*^2 / (1 - r*^2). Between them the
    swarm still synchronizes measurably and the population still dies. That window is
-   the point of this extension, and it is the same shape as extension 1's finding that
-   a swarm fails before the mathematical threshold.
+   the point of this extension. The same shape turns up in the synchronization-time
+   study on the `both-extensions` branch, where the operative light threshold sits
+   strictly below the mathematical one: the system fails before the bifurcation.
 
 2. The equilibrium is binary, so the transient is the observable. Because g multiplies
    the whole logistic, N* = N_max whenever g > 0 and N* = 0 whenever g < 0, with no
    dependence on how large g is. Plotting equilibrium population against I would give a
    step function. What varies is the time to collapse, which goes like
    1/(alpha * (r* - r)) and so diverges as (I - I_c)^-1 -- the same critical slowing
-   down extension 1 measured in the synchronization time, one layer up.
+   down that governs the approach to coherence itself, one layer up.
 
 3. The yearly map is the EXACT solution of the logistic over one year, not an Euler
    step. This matters rather than being fastidious: for g < 0 and N > N_max both
    factors of g*N*(1 - N/N_max) are negative, so dN/dt > 0 and the population diverges
    in finite time. A discrete step that overshoots N_max lands there and the run blows
    up instead of going extinct. Integrating exactly removes the failure mode without
-   changing the model. See `logistic_year`, and check 14 of validate_closed_form.py.
+   changing the model. See `logistic_year`, and check 7 of validate_closed_form.py.
 
 N = N_max is a fixed point for either sign of g, so runs start at half capacity.
 
 The oscillator count in the phase layer is held fixed; the population size does not
 feed back into it. That is a real simplification and it is defensible with numbers
-rather than a shrug: r_inf is N-independent in the mean field, and extension 1 measured
-where the N-dependence actually lives -- in the synchronization time and the duty cycle,
-not in r_inf -- with the duty cycle already >= 0.99 by N = 50.
+rather than a shrug: r_inf is N-independent in the mean field, and the ladder on the
+`both-extensions` branch measured where the N-dependence actually lives -- in the
+synchronization time and the duty cycle, not in r_inf -- with the duty cycle already
+>= 0.99 by N = 50, two orders of magnitude below the N_max used here.
 
 Run it with:
 
@@ -82,16 +84,16 @@ from pathlib import Path
 
 import numpy as np
 
-import sync_time as st
+import phase_layer as ph
 
 # ----------------------------------------------------------------------------------
-# The phase layer, inherited
+# The phase layer
 # ----------------------------------------------------------------------------------
 
-# Everything about the oscillators comes from extension 1 unchanged: the 12 s burst
-# period, gamma = 0.1*omega_0, the 2.5 h night. Kc = 2*gamma here because the noise
-# channel has been folded into I rather than carried explicitly.
-K_CRITICAL = st.k_critical(st.GAMMA, 0.0)
+# Everything about the oscillators lives in phase_layer.py: the 12 s burst period
+# [Moiseff & Copeland 2010], gamma = 0.1*omega_0, the 2.5 h night. Kc = 2*gamma here
+# because the noise channel has been folded into I rather than carried explicitly.
+K_CRITICAL = ph.k_critical(ph.GAMMA, 0.0)
 
 # "A small range of K slightly above Kc", as proposed. K_MAIN carries the sweep; the
 # other two exist to demonstrate that the phase layer depends on K and I only through
@@ -157,9 +159,9 @@ def per_capita_rate(r: np.ndarray | float, alpha: float = ALPHA,
                     beta: float = BETA) -> np.ndarray | float:
     """g(r) = beta + alpha*r, the per-capita net growth rate, per year.
 
-    Named `per_capita_rate` rather than `growth_rate` because sync_time.growth_rate is
-    already the order parameter's linear rate lambda, and the two are different things
-    on different time scales.
+    Named `per_capita_rate` to keep it clear of the order parameter's linear rate
+    lambda = (K - Kc)/2, which governs the phase layer. The two are different things on
+    time scales three orders of magnitude apart.
     """
     return beta + alpha * np.asarray(r, dtype=float)
 
@@ -244,8 +246,8 @@ def years_to_collapse(trajectory: np.ndarray, n_max: float = N_MAX,
                       fraction: float = COLLAPSE_FRACTION) -> float:
     """First year the population drops below `fraction * n_max`; nan if it never does.
 
-    nan is censoring, not an error, exactly as in extension 1: a population that is
-    still above the line at the end of the run has not been observed to collapse, and
+    nan is censoring, not an error: a population that is still above the line at the
+    end of the run has not been observed to collapse, and
     recording that honestly is better than extrapolating.
     """
     below = np.flatnonzero(trajectory < fraction * n_max)
@@ -257,20 +259,19 @@ def years_to_collapse(trajectory: np.ndarray, n_max: float = N_MAX,
 # ----------------------------------------------------------------------------------
 
 def nightly_coherence(k_eff: float, n: int = N_OSCILLATORS, seed: int = 0,
-                      gamma: float = st.GAMMA) -> tuple[float, float]:
+                      gamma: float = ph.GAMMA) -> tuple[float, float]:
     """One night. Returns (night-averaged r, plateau r over the final quarter).
 
     The night average is what the population layer is fed, because a night that spends
     twenty minutes climbing to coherence delivers less of it than one that is coherent
-    from the start -- which is exactly extension 1's result entering as a demographic
-    quantity. The plateau is returned alongside so the two can be compared against the
+    from the start -- the climb out of incoherence is coherence the population never
+    gets. The plateau is returned alongside so the two can be compared against the
     infinite-N closed form, and they do not agree: near threshold finite-N fluctuations
     push the plateau above r_inf while the transient pulls the average below it.
     """
-    k_hat = k_eff / st.k_critical(gamma, 0.0)
-    _, r = st.solve_part_a(n, k_hat, seed=seed, protocol="random", gamma=gamma,
-                           t_max=st.NIGHT_WINDOW_S)
-    tail = r[int((1.0 - st.TAIL_FRACTION) * r.size):]
+    k_hat = k_eff / ph.k_critical(gamma, 0.0)
+    _, r = ph.solve_night(n, k_hat, ph.NIGHT_WINDOW_S, seed=seed, gamma=gamma)
+    tail = r[int((1.0 - ph.TAIL_FRACTION) * r.size):]
     return float(r.mean()), float(tail.mean())
 
 
@@ -318,7 +319,7 @@ def sweep_intensity(i_over_imax: tuple[float, ...], k_coupling: float = K_MAIN,
         rows["intensity"].append(intensity)
         rows["k_eff"].append(k_eff)
         rows["k_hat"].append(k_eff / K_CRITICAL)
-        rows["r_inf"].append(st.r_infinity(k_eff / K_CRITICAL))
+        rows["r_inf"].append(ph.r_infinity(k_eff / K_CRITICAL))
         rows["r_bar_mean"].append(r_bar.mean())
         rows["r_bar_sd"].append(r_bar.std(ddof=1) if seeds > 1 else 0.0)
         rows["r_tail_mean"].append(r_tail.mean())
@@ -330,7 +331,7 @@ def sweep_intensity(i_over_imax: tuple[float, ...], k_coupling: float = K_MAIN,
                                       else float("nan"))
         rows["t_collapse_q75"].append(np.percentile(finite, 75) if finite.size
                                       else float("nan"))
-        # "no collapse" is not censoring in extension 1's sense: for a growing
+        # "no collapse" is not censoring in the usual sense: for a growing
         # population it is the correct answer, not a failed measurement. The two are
         # separated here -- fraction_growing is g > 0, which is unambiguous, while
         # no_collapse also catches the doomed-but-slow runs near I_c that simply have
@@ -382,7 +383,7 @@ def sweep_k_collapse(k_values: tuple[float, ...], i_over_imax: tuple[float, ...]
             rows["k_minus_i"].append(k_eff)
             rows["r_bar_mean"].append(r_bar.mean())
             rows["r_bar_sd"].append(r_bar.std(ddof=1) if seeds > 1 else 0.0)
-            rows["r_inf"].append(st.r_infinity(k_eff / K_CRITICAL))
+            rows["r_inf"].append(ph.r_infinity(k_eff / K_CRITICAL))
     return {k: np.array(v, dtype=float) for k, v in rows.items()}
 
 
@@ -452,9 +453,9 @@ def compute_and_cache(quick: bool = False) -> dict[str, np.ndarray]:
     metadata = {
         "quick": quick,
         "compute_seconds": elapsed,
-        "burst_period_s": st.BURST_PERIOD_S,
-        "gamma": st.GAMMA,
-        "night_window_s": st.NIGHT_WINDOW_S,
+        "burst_period_s": ph.BURST_PERIOD_S,
+        "gamma": ph.GAMMA,
+        "night_window_s": ph.NIGHT_WINDOW_S,
         "k_critical": K_CRITICAL,
         "k_main": K_MAIN,
         "k_collapse_set": list(K_COLLAPSE_SET),
@@ -518,8 +519,8 @@ def report_parameters() -> None:
     print(f"  N_max = {N_MAX:.0f}, start at {N_START:.0f}, {YEARS} years, "
           f"collapse below {COLLAPSE_FRACTION * N_MAX:.0f}")
     print(f"  phase layer: N = {N_OSCILLATORS} oscillators, "
-          f"chance floor {st.incoherent_floor(N_OSCILLATORS):.4f}, "
-          f"night {st.NIGHT_WINDOW_S / 3600.0:.1f} h")
+          f"chance floor {ph.incoherent_floor(N_OSCILLATORS):.4f}, "
+          f"night {ph.NIGHT_WINDOW_S / 3600.0:.1f} h")
 
 
 def demo() -> None:
@@ -537,7 +538,7 @@ def demo() -> None:
         print(f"\n  I/I_max = {ratio:.2f}  (I = {intensity:.5f}, "
               f"K_hat = {k_eff / K_CRITICAL:.3f})")
         print(f"    night average r = {r_bar:.4f}, plateau {r_tail:.4f}, "
-              f"closed form {st.r_infinity(k_eff / K_CRITICAL):.4f}")
+              f"closed form {ph.r_infinity(k_eff / K_CRITICAL):.4f}")
         print(f"    g(r) = {g:+.4f}/yr   (r* = {R_STAR:.4f})")
         print(f"    N: {traj[0]:.0f} -> {traj[10]:.0f} (yr 10) -> "
               f"{traj[50]:.0f} (yr 50) -> {traj[-1]:.0f} (yr {YEARS})")

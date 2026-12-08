@@ -97,66 +97,16 @@ With $K = 0$ the oscillators decouple and $\theta_i(t) = \theta_i(0) + \omega_i 
 - Worst absolute phase error against the closed form: **6.39e-13** rad, against phases that grow to $\sim 60$ rad
 
 
-### 6. The extension reuses the same mean-field right-hand side
+### 6. The two copies of the mean-field right-hand side agree
 
-`sync_time.mean_field_drift` holds a second copy of the $\mathcal{O}(N)$ coupling, so that the sweeps need not import Manim. It must agree with `kuramoto_3d_sync.kuramoto_mean_field_ode`, and its vectorized `(n_seeds, N)` form must agree with its own one-dimensional form:
+`phase_layer.mean_field_drift` holds a second copy of the $\mathcal{O}(N)$ coupling, so that the population model need not import Manim. It must agree with `kuramoto_3d_sync.kuramoto_mean_field_ode`, and its vectorized `(n_seeds, N)` form must agree with its own one-dimensional form:
 
 - Worst difference against the 3D scene's version: **0.00e+00**
 
 - Worst difference, batched vs. row by row: **0.00e+00**
 
 
-### 7. The exact transient, not only the fixed point
-
-$\dot r = (K/2-\gamma)r - (K/2)r^3$ is a Bernoulli equation, linearized by $u = r^{-2}$, so the whole transient is known in closed form:
-
-$$r(t) = \frac{r_0 r_\infty}{\sqrt{r_0^2 + (r_\infty^2 - r_0^2) e^{-2\lambda t}}},\qquad \lambda = \frac{K}{2}-\gamma,\quad r_\infty = \sqrt{1 - 2\gamma/K}.$$
-
-- Worst deviation of the project's solver over 18 combinations of $(K, \gamma, r_0)$: **7.16e-06** (at K=8.0, gamma=0.5, r0=0.05)
-
-Check 1 tests only where the trajectory ends up. This tests the whole path, which is what the time-to-synchronization measurement actually depends on.
-
-
-### 8. The synchronization criterion recovers the closed-form time
-
-Inverting the transient above for $r(t_\epsilon) = (1-\epsilon)r_\infty$:
-
-$$t_\epsilon = \frac{1}{2\lambda}\ln\left[\frac{r_\infty^2/r_0^2 - 1}{(1-\epsilon)^{-2} - 1}\right].$$
-
-- Worst relative error when the detector is run on the exact $r(t)$ over 12 combinations: **3.59e-04** (at K_hat=5.0, gamma=0.5, r0=0.01)
-
-Fed a trajectory whose answer is known analytically, the detector returns that answer, so the measured times are a property of the dynamics and not of the detector.
-
-
-### 9. The constructed common r0 start is exact at every N
-
-The secondary protocol needs the *same* $r_0$ at every $N$, which sampling cannot deliver: a random draw at $N = 5$ lands at $r \approx 0.886/\sqrt 5 = 0.40$, so a common low $r_0$ is simply unavailable by sampling. Placing the phases at the quantiles of a bell-shaped circular distribution (von Mises) and solving for its width does reach it, because the $0.886/\sqrt N$ floor is a property of *random* draws, not a bound on $r$.
-
-- Worst $|r - r_0|$ over all 12 ladder sizes and $r_0 \in \{0.02, 0.05, 0.2\}$: **2.15e-16**
-
-- Worst $|r|$ for the zero-width limit (a perfect $N$-gon, $r = 0$): **1.27e-16**
-
-
-### 10. The stochastic integrator, and the incoherent floor
-
-With $K = 0$ and identical frequencies every phase is a Wiener process, so $\mathrm{Var}(\theta) = 2Dt$ exactly. This is what pins down the $\sqrt{2D\mathrm{d}t}$ increment; a mis-scaled one would pass every qualitative eyeball test and corrupt every noisy result. Measured over 200,000 walkers at $D = 0.3$, $\mathrm{d}t = 0.01$:
-
-| $t$ | measured | $2Dt$ | rel. error |
-|---|---|---|---|
-| 1.0 | 0.6034 | 0.6000 | 5.68e-03 |
-| 4.0 | 2.4035 | 2.4000 | 1.47e-03 |
-| 16.0 | 9.5959 | 9.6000 | 4.32e-04 |
-
-For $N$ uniform random phases $Nr^2 \to \mathrm{Exp}(1)$, hence $\mathbb{E}[r^2] = 1/N$ and $\mathbb{E}[r] = 0.886/\sqrt N$. Both are the reference every claim about synchrony has to clear:
-
-| $N$ | $\mathbb{E}[r^2]$ | $1/N$ | $\mathbb{E}[r]$ | $0.886/\sqrt N$ |
-|---|---|---|---|---|
-| 10 | 0.09930 | 0.10000 | 0.28103 | 0.28025 |
-| 100 | 0.00993 | 0.01000 | 0.08842 | 0.08862 |
-| 1000 | 0.00100 | 0.00100 | 0.02796 | 0.02802 |
-
-
-### 11. The yearly map is the logistic solved exactly
+### 7. The yearly map is the logistic solved exactly
 
 The population layer advances one year with the closed-form solution of $\dot N = gN(1-N/N_{\max})$,
 
@@ -173,7 +123,7 @@ rather than with an Euler step. Checked against `solve_ivp` at $\texttt{rtol}=10
 The invariance row is the one worth having. For $g<0$ and $N>N_{\max}$ both factors of $gN(1-N/N_{\max})$ are negative, so $\dot N>0$ and the solution diverges in finite time; the exact map reproduces that where it is real and never leaves the interval where it is not. An Euler step has no such guarantee &mdash; it sends $N$ negative from inside the interval once $|g| \gtrsim 1.4$, and this model runs at $g \in [-1, 0.73]$.
 
 
-### 12. The light thresholds satisfy their defining equations
+### 8. The light thresholds satisfy their defining equations
 
 $I_c$ and $I_{\max}$ are derived by hand, so they are checked against the conditions they come from rather than against a number: at $I_c$ the closed-form coherence equals $r^\ast$ exactly, at $I_{\max}$ it is zero, the gap matches $K_c r^{\ast 2}/(1-r^{\ast 2})$, and $\hat K(I_c) = 1/(1-r^{\ast 2})$. Worst over 25 combinations of $K$ and $r^\ast$:
 
@@ -188,7 +138,7 @@ $I_c$ and $I_{\max}$ are derived by hand, so they are checked against the condit
 $I_c < I_{\max}$ in every case, which is the window the extension is about. The drift also depends on $K$ and $I$ only through $K-I$, to $1.4e-17$ &mdash; so the two-parameter sweep really is one-dimensional.
 
 
-### 13. The simulated collapse meets the closed-form threshold
+### 9. The simulated collapse meets the closed-form threshold
 
 The population layer is fed a simulated night; the threshold it is compared against is algebra. At $K = 2K_c$ the closed form puts the sign change of $g$ at $I/I_{\max} = 0.500$:
 
@@ -198,7 +148,7 @@ The population layer is fed a simulated night; the threshold it is compared agai
 | 0.50 | 0.5774 | 0.5796 | 0.5757 | -0.0029 |
 | 0.60 | 0.5345 | 0.5389 | 0.5347 | -0.0739 |
 
-Two finite $N$ effects separate the two sides, and they are reported separately because only one of them has a sign that three seeds can resolve. The **night average** sits below the **plateau** at all three intensities, and must: the average runs over the whole display window and so includes the climb out of incoherence, while the plateau is taken from the final quarter. Because both come from the same realizations the comparison is paired, and it holds at every one of the twenty intensities of &sect;8. That gap is the mechanism by which extension 1's $t_{\mathrm{sync}}$ becomes a demographic cost.
+Two finite $N$ effects separate the two sides, and they are reported separately because only one of them has a sign that three seeds can resolve. The **night average** sits below the **plateau** at all three intensities, and must: the average runs over the whole display window and so includes the climb out of incoherence, while the plateau is taken from the final quarter. Because both come from the same realizations the comparison is paired, and it holds at every one of the twenty intensities of &sect;8. That gap is the mechanism by which the time a swarm spends climbing out of incoherence becomes a demographic cost.
 
 The **plateau's own** offset from $r_\infty$ is a different animal: an $\mathcal{O}(N^{-1/2})$ finite-size effect whose sign changes with distance from threshold. In the sweep of &sect;8 it is negative at all fifteen points with $\hat K > 1.3$, averaging $-0.8$% &mdash; established by the consistency of the fifteen and not by any one of them, since each point's deficit is smaller than its own standard error &mdash; and turns sharply positive inside the finite-size critical region near $I_{\max}$, reaching $+48$% at $\hat K = 1.02$ where $\sqrt N(\hat K - 1) = 0.63$. At the three seeds used here it is within scatter of zero, so this check bounds its magnitude and does not assert its sign.
 

@@ -3,7 +3,7 @@
 Animations are only as trustworthy as the solvers behind them, so every claim this
 repository makes that *can* be checked against a closed form is checked here.
 
-Thirteen independent checks. Checks 1-5 cover the three base models:
+Nine independent checks. Checks 1-5 cover the three base models:
 
   1. The swept steady-state order parameter against the exact Ott-Antonsen result
      r_inf = sqrt(1 - 2*gamma/K), using the very same sweep function that renders
@@ -19,26 +19,19 @@ Thirteen independent checks. Checks 1-5 cover the three base models:
   5. Vector-valued solving and the uniform output grid, against free rotation at
      K = 0 where every phase is known exactly.
 
-Checks 6-10 cover extension 1 (time to synchronization, and noise):
+Check 6 guards a duplication that is deliberate:
 
-  6. sync_time.py's copy of the mean-field right-hand side against the one the 3D
+  6. phase_layer.py's copy of the mean-field right-hand side against the one the 3D
      scene runs, so the duplication cannot silently drift.
-  7. The exact Bernoulli transient r(t), not merely its fixed point.
-  8. The closed-form time to synchronization, against the criterion applied to the
-     exact r(t) -- this validates the criterion itself, not just a solver.
-  9. The constructed common-r0 initial condition, which must hit its target r exactly
-     at every N in the ladder, N = 5 included.
- 10. Euler-Maruyama's noise scaling, against the exact free-diffusion result
-     Var(theta) = 2*D*t, plus the finite-N incoherent floor E[r^2] = 1/N.
 
-Checks 11-13 cover extension 2 (coherence as a demographic rate):
+Checks 7-9 cover the extension (coherence as a demographic rate):
 
- 11. The yearly map against solve_ivp on the same logistic ODE, and that it keeps N
+  7. The yearly map against solve_ivp on the same logistic ODE, and that it keeps N
      inside [0, N_max] for either sign of g. This is the load-bearing one: an Euler
      step of the same ODE fails it on both criteria.
- 12. The two light-threshold identities, and the exactness of the K - I degeneracy
+  8. The two light-threshold identities, and the exactness of the K - I degeneracy
      in the phase layer's drift.
- 13. The simulated collapse threshold against the closed-form I_c. This is the only
+  9. The simulated collapse threshold against the closed-form I_c. This is the only
      check that compares two independent codepaths with each other rather than
      against theory, so it is the one that would catch the two layers disagreeing.
 
@@ -65,10 +58,11 @@ import kuramoto_3d_sync as sim_3d
 import kuramoto_k_bifur_sim as sim_bifur
 import kuramoto_ord_par_sim as sim_ord_par
 
-# Extension 1. These two import no Manim, so they are cheap; the checks below are what
-# makes their duplication of the mean-field right-hand side a tested invariant.
+# The extension's two modules. Neither imports Manim, so both are cheap to import,
+# and check 6 is what makes phase_layer's duplication of the mean-field right-hand
+# side a tested invariant rather than a place for the two copies to drift apart.
 import population_model as pm
-import sync_time as st
+import phase_layer as ph
 
 # Tolerances. The near-threshold window is deliberately loose and is reported
 # separately -- see check 1, where the deviation is physics, not a bug.
@@ -455,11 +449,11 @@ def check_grid_sampling() -> tuple[bool, list[str], list[str]]:
 
 
 # ----------------------------------------------------------------------------------
-# Check 6: sync_time's mean-field RHS matches the one the 3D scene runs
+# Check 6: phase_layer's mean-field RHS matches the one the 3D scene runs
 # ----------------------------------------------------------------------------------
 
-def check_sync_time_drift_matches() -> tuple[bool, list[str], list[str]]:
-    """The extension's drift must equal `kuramoto_mean_field_ode` to machine precision."""
+def check_phase_layer_drift_matches() -> tuple[bool, list[str], list[str]]:
+    """The phase layer's drift must equal `kuramoto_mean_field_ode` to machine precision."""
     lines: list[str] = []
     table: list[str] = []
     rng = np.random.default_rng(20260211)
@@ -470,28 +464,29 @@ def check_sync_time_drift_matches() -> tuple[bool, list[str], list[str]]:
             omega = rng.normal(0.0, 0.5, n)
             k_coupling = float(rng.uniform(0.0, 3.0))
             a = sim_3d.kuramoto_mean_field_ode(0.0, theta, omega, k_coupling)
-            b = st.mean_field_drift(theta, omega, k_coupling)
+            b = ph.mean_field_drift(theta, omega, k_coupling)
             worst = max(worst, float(np.max(np.abs(a - b))))
 
-    # The vectorized (n_seeds, N) form must agree row by row with the 1-D form, since
-    # Part B relies on it to advance every realization in one step.
+    # The vectorized (n_seeds, N) form must agree row by row with the 1-D form. That
+    # trailing-axis contract is still exercised in production: solve_night reads r off
+    # a (num_steps, N) array through order_parameter(theta.T).
     stacked = rng.uniform(0.0, 2.0 * np.pi, (6, 300))
     omega_s = rng.normal(0.0, 0.5, (6, 300))
-    batched = st.mean_field_drift(stacked, omega_s, 1.7)
+    batched = ph.mean_field_drift(stacked, omega_s, 1.7)
     worst_batch = max(
-        float(np.max(np.abs(batched[j] - st.mean_field_drift(stacked[j], omega_s[j], 1.7))))
+        float(np.max(np.abs(batched[j] - ph.mean_field_drift(stacked[j], omega_s[j], 1.7))))
         for j in range(6)
     )
 
     passed = max(worst, worst_batch) <= TOL_EXACT
-    lines.append(f"  max|sync_time - kuramoto_3d_sync| = {worst:.2e}")
-    lines.append(f"  max|batched - row-by-row|        = {worst_batch:.2e} "
+    lines.append(f"  max|phase_layer - kuramoto_3d_sync| = {worst:.2e}")
+    lines.append(f"  max|batched - row-by-row|          = {worst_batch:.2e} "
                  f"(tol {TOL_EXACT:.0e}) {'OK' if passed else 'FAIL'}")
-    table.append("### 6. The extension reuses the same mean-field right-hand side\n")
+    table.append("### 6. The two copies of the mean-field right-hand side agree\n")
     table.append(
-        "`sync_time.mean_field_drift` holds a second copy of the $\\mathcal{O}(N)$ "
-        "coupling, so that the sweeps need not import Manim. It must agree with "
-        "`kuramoto_3d_sync.kuramoto_mean_field_ode`, and its vectorized "
+        "`phase_layer.mean_field_drift` holds a second copy of the $\\mathcal{O}(N)$ "
+        "coupling, so that the population model need not import Manim. It must agree "
+        "with `kuramoto_3d_sync.kuramoto_mean_field_ode`, and its vectorized "
         "`(n_seeds, N)` form must agree with its own one-dimensional form:\n"
     )
     table.append(f"- Worst difference against the 3D scene's version: **{worst:.2e}**\n")
@@ -500,231 +495,7 @@ def check_sync_time_drift_matches() -> tuple[bool, list[str], list[str]]:
 
 
 # ----------------------------------------------------------------------------------
-# Check 7: the exact Bernoulli transient
-# ----------------------------------------------------------------------------------
-
-def check_bernoulli_transient() -> tuple[bool, list[str], list[str]]:
-    """r(t), not just r_inf, against the closed-form Bernoulli solution."""
-    lines: list[str] = []
-    table: list[str] = []
-    worst = 0.0
-    worst_case = ""
-    for gamma in (0.5, 1.0):
-        for k_coupling in (2.5, 4.0, 8.0):
-            for r0 in (0.01, 0.05, 0.3):
-                t_grid, r_num = sim_ord_par.solve_order_parameter(
-                    k_coupling=k_coupling, gamma=gamma, r0=r0,
-                    t_max=12.0 / (k_coupling - 2.0 * gamma), num_steps=400,
-                )
-                r_exact = st.oa_closed_form(t_grid, k_coupling, gamma, r0)
-                err = float(np.max(np.abs(r_num - r_exact)))
-                if err > worst:
-                    worst, worst_case = err, f"K={k_coupling}, gamma={gamma}, r0={r0}"
-
-    passed = worst <= TOL_FAR_FROM_THRESHOLD
-    lines.append(f"  max|r_numeric(t) - r_exact(t)| = {worst:.2e} at {worst_case}")
-    lines.append(f"  (tol {TOL_FAR_FROM_THRESHOLD:.0e}) {'OK' if passed else 'FAIL'}")
-    table.append("### 7. The exact transient, not only the fixed point\n")
-    table.append(
-        "$\\dot r = (K/2-\\gamma)r - (K/2)r^3$ is a Bernoulli equation, linearized by "
-        "$u = r^{-2}$, so the whole transient is known in closed form:\n"
-    )
-    table.append(
-        "$$r(t) = \\frac{r_0 r_\\infty}"
-        "{\\sqrt{r_0^2 + (r_\\infty^2 - r_0^2) e^{-2\\lambda t}}},"
-        "\\qquad \\lambda = \\frac{K}{2}-\\gamma,\\quad "
-        "r_\\infty = \\sqrt{1 - 2\\gamma/K}.$$\n"
-    )
-    table.append(
-        f"- Worst deviation of the project's solver over 18 combinations of "
-        f"$(K, \\gamma, r_0)$: **{worst:.2e}** (at {worst_case})\n"
-    )
-    table.append(
-        "Check 1 tests only where the trajectory ends up. This tests the whole path, "
-        "which is what the time-to-synchronization measurement actually depends on.\n"
-    )
-    return passed, lines, table
-
-
-# ----------------------------------------------------------------------------------
-# Check 8: the closed-form time to synchronization, and the criterion itself
-# ----------------------------------------------------------------------------------
-
-def check_sync_time_criterion() -> tuple[bool, list[str], list[str]]:
-    """Apply the project's criterion to the *exact* r(t) and recover t_eps.
-
-    This validates the criterion rather than a solver: fed a trajectory whose
-    synchronization time is known analytically, the detector must return that number.
-    Since the exact trajectory has no fluctuation, the band collapses onto the eps
-    floor, so the comparison is against t_eps at eps = EPS_FLOOR by construction.
-    """
-    lines: list[str] = []
-    table: list[str] = []
-    worst_rel = 0.0
-    worst_case = ""
-    for gamma in (0.5, 1.0):
-        for k_hat in (1.5, 2.0, 5.0):
-            k_coupling = k_hat * 2.0 * gamma
-            tau = 1.0 / (k_coupling - 2.0 * gamma)
-            for r0 in (0.01, 0.05):
-                predicted = st.oa_sync_time(k_coupling, gamma, r0, eps=st.EPS_FLOOR)
-                t_max = predicted + (st.H_HOLD + 4.0) * tau
-                t_grid = np.linspace(0.0, t_max, 20000)
-                r_exact = st.oa_closed_form(t_grid, k_coupling, gamma, r0)
-                # n is only used for the resolvability floor; the exact solution is the
-                # N -> infinity limit, so a large N is the right stand-in.
-                stats = st.sync_statistics(t_grid, r_exact, tau, n=10**8)
-                rel = abs(stats["t_sync"] - predicted) / predicted
-                if rel > worst_rel:
-                    worst_rel = rel
-                    worst_case = f"K_hat={k_hat}, gamma={gamma}, r0={r0}"
-
-    passed = worst_rel <= 2.0e-3
-    lines.append(f"  worst relative error in t_sync = {worst_rel:.2e} at {worst_case}")
-    lines.append(f"  (tol 2e-3) {'OK' if passed else 'FAIL'}")
-    table.append("### 8. The synchronization criterion recovers the closed-form time\n")
-    table.append(
-        "Inverting the transient above for $r(t_\\epsilon) = (1-\\epsilon)r_\\infty$:\n"
-    )
-    table.append(
-        "$$t_\\epsilon = \\frac{1}{2\\lambda}"
-        "\\ln\\left[\\frac{r_\\infty^2/r_0^2 - 1}{(1-\\epsilon)^{-2} - 1}\\right].$$\n"
-    )
-    table.append(
-        f"- Worst relative error when the detector is run on the exact $r(t)$ over 12 "
-        f"combinations: **{worst_rel:.2e}** (at {worst_case})\n"
-    )
-    table.append(
-        "Fed a trajectory whose answer is known analytically, the detector returns "
-        "that answer, so the measured times are a property of the dynamics and not of "
-        "the detector.\n"
-    )
-    return passed, lines, table
-
-
-# ----------------------------------------------------------------------------------
-# Check 9: the constructed common-r0 initial condition is exact
-# ----------------------------------------------------------------------------------
-
-def check_constructed_initial_condition() -> tuple[bool, list[str], list[str]]:
-    """r of the constructed phase set must equal its target at every N."""
-    lines: list[str] = []
-    table: list[str] = []
-    rng = np.random.default_rng(20260212)
-    worst = 0.0
-    worst_n = 0
-    for n in st.N_LADDER:
-        for r0 in (0.02, 0.05, 0.2):
-            theta = st.constructed_phases(n, r0, rng)
-            err = abs(float(st.order_parameter(theta)) - r0)
-            if err > worst:
-                worst, worst_n = err, n
-    # The N-gon limit must give r = 0 exactly, for every N.
-    worst_ngon = max(
-        abs(float(st.order_parameter(st._quantile_phases(n, 0.0))))
-        for n in st.N_LADDER
-    )
-
-    passed = max(worst, worst_ngon) <= 1.0e-12
-    lines.append(f"  worst |r(constructed) - r0| over the ladder = {worst:.2e} "
-                 f"(at N={worst_n})")
-    lines.append(f"  worst |r| for the zero-width limit          = {worst_ngon:.2e} "
-                 f"(tol 1e-12) {'OK' if passed else 'FAIL'}")
-    table.append("### 9. The constructed common r0 start is exact at every N\n")
-    table.append(
-        "The secondary protocol needs the *same* $r_0$ at every $N$, which sampling "
-        "cannot deliver: a random draw at $N = 5$ lands at $r \\approx 0.886/\\sqrt 5 "
-        "= 0.40$, so a common low $r_0$ is simply unavailable by sampling. Placing the "
-        "phases at the quantiles of a bell-shaped circular distribution (von Mises) "
-        "and solving for its width does reach "
-        "it, because the $0.886/\\sqrt N$ floor is a property of *random* draws, not a "
-        "bound on $r$.\n"
-    )
-    table.append(f"- Worst $|r - r_0|$ over all 12 ladder sizes and "
-                 f"$r_0 \\in \\{{0.02, 0.05, 0.2\\}}$: **{worst:.2e}**\n")
-    table.append(f"- Worst $|r|$ for the zero-width limit (a perfect $N$-gon, "
-                 f"$r = 0$): **{worst_ngon:.2e}**\n")
-    return passed, lines, table
-
-
-# ----------------------------------------------------------------------------------
-# Check 10: Euler-Maruyama's noise scaling, and the finite-N incoherent floor
-# ----------------------------------------------------------------------------------
-
-def check_euler_maruyama_scaling() -> tuple[bool, list[str], list[str]]:
-    """Free diffusion must give Var(theta) = 2*D*t, and incoherence E[r^2] = 1/N."""
-    lines: list[str] = []
-    table: list[str] = []
-
-    # With K = 0 and no frequency spread each phase is a Wiener process of variance
-    # 2*D*t. This is the one closed form that pins down the sqrt(2*D*dt) increment --
-    # the single most common mistake in stochastic integrator code.
-    d_noise = 0.3
-    dt = 0.01
-    n_walkers = 200_000
-    rng = np.random.default_rng(20260213)
-    theta = np.zeros(n_walkers)
-    rows = []
-    worst_rel = 0.0
-    # March once and sample the variance at three checkpoints.
-    checkpoints = {100: 1.0, 400: 4.0, 1600: 16.0}
-    for step in range(1, 1601):
-        theta += np.sqrt(2.0 * d_noise * dt) * rng.standard_normal(n_walkers)
-        if step in checkpoints:
-            t_now = checkpoints[step]
-            measured = float(np.var(theta, ddof=1))
-            expected = 2.0 * d_noise * t_now
-            rel = abs(measured - expected) / expected
-            worst_rel = max(worst_rel, rel)
-            rows.append((t_now, measured, expected, rel))
-
-    # The incoherent floor: for N uniform phases, N*r^2 -> Exp(1), so E[r^2] = 1/N and
-    # E[r] = 0.886/sqrt(N). This repository measured the latter at N = 100 already.
-    floor_rows = []
-    worst_floor = 0.0
-    for n in (10, 100, 1000):
-        draws = rng.uniform(0.0, 2.0 * np.pi, (40_000, n))
-        r_sq = st.order_parameter(draws) ** 2
-        measured = float(np.mean(r_sq))
-        rel = abs(measured - 1.0 / n) * n
-        worst_floor = max(worst_floor, rel)
-        floor_rows.append((n, measured, 1.0 / n, float(np.mean(np.sqrt(r_sq))),
-                           st.incoherent_floor(n)))
-
-    passed = worst_rel <= 2.0e-2 and worst_floor <= 3.0e-2
-    lines.append(f"  worst relative error in Var(theta) = 2*D*t : {worst_rel:.2e} "
-                 f"(tol 2e-2)")
-    lines.append(f"  worst relative error in E[r^2] = 1/N       : {worst_floor:.2e} "
-                 f"(tol 3e-2) {'OK' if passed else 'FAIL'}")
-    table.append("### 10. The stochastic integrator, and the incoherent floor\n")
-    table.append(
-        "With $K = 0$ and identical frequencies every phase is a Wiener process, so "
-        "$\\mathrm{Var}(\\theta) = 2Dt$ exactly. This is what pins down the "
-        "$\\sqrt{2D\\mathrm{d}t}$ increment; a mis-scaled one would pass every "
-        "qualitative eyeball test and corrupt every noisy result. Measured over "
-        f"{n_walkers:,} walkers at $D = {d_noise}$, $\\mathrm{{d}}t = {dt}$:\n"
-    )
-    table.append("| $t$ | measured | $2Dt$ | rel. error |")
-    table.append("|---|---|---|---|")
-    for t_now, measured, expected, rel in rows:
-        table.append(f"| {t_now} | {measured:.4f} | {expected:.4f} | {rel:.2e} |")
-    table.append("")
-    table.append(
-        "For $N$ uniform random phases $Nr^2 \\to \\mathrm{Exp}(1)$, hence "
-        "$\\mathbb{E}[r^2] = 1/N$ and $\\mathbb{E}[r] = 0.886/\\sqrt N$. Both are the "
-        "reference every claim about synchrony has to clear:\n"
-    )
-    table.append("| $N$ | $\\mathbb{E}[r^2]$ | $1/N$ | $\\mathbb{E}[r]$ | "
-                 "$0.886/\\sqrt N$ |")
-    table.append("|---|---|---|---|---|")
-    for n, m_sq, exp_sq, m_r, exp_r in floor_rows:
-        table.append(f"| {n} | {m_sq:.5f} | {exp_sq:.5f} | {m_r:.5f} | {exp_r:.5f} |")
-    table.append("")
-    return passed, lines, table
-
-
-# ----------------------------------------------------------------------------------
-# Check 11: the yearly map is the logistic solved exactly, not Euler-stepped
+# Check 7: the yearly map is the logistic solved exactly, not Euler-stepped
 # ----------------------------------------------------------------------------------
 
 def check_logistic_year_exact() -> tuple[bool, list[str], list[str]]:
@@ -794,7 +565,7 @@ def check_logistic_year_exact() -> tuple[bool, list[str], list[str]]:
                  f"{'yes' if invariant else 'NO, escaped at g=' + str(escaped)}")
     lines.append(f"  (tol 1e-9) {'OK' if passed else 'FAIL'}")
 
-    table.append("### 11. The yearly map is the logistic solved exactly\n")
+    table.append("### 7. The yearly map is the logistic solved exactly\n")
     table.append(
         "The population layer advances one year with the closed-form solution of "
         "$\\dot N = gN(1-N/N_{\\max})$,\n\n"
@@ -823,7 +594,7 @@ def check_logistic_year_exact() -> tuple[bool, list[str], list[str]]:
 
 
 # ----------------------------------------------------------------------------------
-# Check 12: the two light thresholds satisfy their own definitions
+# Check 8: the two light thresholds satisfy their own definitions
 # ----------------------------------------------------------------------------------
 
 def check_threshold_algebra() -> tuple[bool, list[str], list[str]]:
@@ -845,8 +616,8 @@ def check_threshold_algebra() -> tuple[bool, list[str], list[str]]:
             i_max = pm.max_intensity(k, pm.K_CRITICAL)
             # At I_c the closed-form coherence is exactly the persistence threshold;
             # at I_max it is exactly zero; and the gap has its own formula.
-            e_star = abs(st.r_infinity((k - i_c) / pm.K_CRITICAL) - r_star)
-            e_zero = abs(st.r_infinity((k - i_max) / pm.K_CRITICAL))
+            e_star = abs(ph.r_infinity((k - i_c) / pm.K_CRITICAL) - r_star)
+            e_zero = abs(ph.r_infinity((k - i_max) / pm.K_CRITICAL))
             e_gap = abs((i_max - i_c)
                         - pm.intensity_gap(pm.K_CRITICAL, r_star))
             e_khat = abs(pm.k_hat_of_intensity(i_c, k, pm.K_CRITICAL)
@@ -859,13 +630,13 @@ def check_threshold_algebra() -> tuple[bool, list[str], list[str]]:
     # reparameterisation that broke that would change these drifts.
     rng = np.random.default_rng(20261206)
     theta = rng.uniform(-np.pi, np.pi, 400)
-    omega = rng.standard_cauchy(400) * st.GAMMA
+    omega = rng.standard_cauchy(400) * ph.GAMMA
     degeneracy = 0.0
     for split in (0.0, 0.17, 0.4, 0.73):
         k_eff = 1.3 * pm.K_CRITICAL
         k_big = k_eff + split
-        drift_a = st.mean_field_drift(theta, omega, k_big - split)
-        drift_b = st.mean_field_drift(theta, omega, k_eff)
+        drift_a = ph.mean_field_drift(theta, omega, k_big - split)
+        drift_b = ph.mean_field_drift(theta, omega, k_eff)
         degeneracy = max(degeneracy, float(np.max(np.abs(drift_a - drift_b))))
 
     ordered = all(pm.critical_intensity(k * pm.K_CRITICAL, pm.K_CRITICAL, rs)
@@ -878,7 +649,7 @@ def check_threshold_algebra() -> tuple[bool, list[str], list[str]]:
     lines.append(f"  I_c < I_max at every (K, r*) tried: {'yes' if ordered else 'NO'}")
     lines.append(f"  (tol 1e-12) {'OK' if passed else 'FAIL'}")
 
-    table.append("### 12. The light thresholds satisfy their defining equations\n")
+    table.append("### 8. The light thresholds satisfy their defining equations\n")
     table.append(
         "$I_c$ and $I_{\\max}$ are derived by hand, so they are checked against the "
         "conditions they come from rather than against a number: at $I_c$ the "
@@ -902,15 +673,15 @@ def check_threshold_algebra() -> tuple[bool, list[str], list[str]]:
 
 
 # ----------------------------------------------------------------------------------
-# Check 13: the simulated collapse meets the closed-form prediction
+# Check 9: the simulated collapse meets the closed-form prediction
 # ----------------------------------------------------------------------------------
 
 def check_population_meets_phase() -> tuple[bool, list[str], list[str]]:
     """The simulated collapse sits where the algebra says, up to the finite-N offset.
 
-    The extension-2 counterpart of check 13: one side is a particle simulation of a
-    night, the other is the closed form, and they may differ only by effects that can
-    be named and bounded. Two of them sit here, and they are not the same kind of
+    The only check here that compares two independent codepaths rather than code
+    against a formula: one side is a particle simulation of a night, the other is the
+    closed form, and they may differ only by effects that can be named and bounded. Two of them sit here, and they are not the same kind of
     thing. The night average falls below its own plateau because the night includes
     the climb out of incoherence -- a paired comparison on the same realizations, so
     it is resolved at any seed count. The plateau's own offset from the continuum
@@ -930,7 +701,7 @@ def check_population_meets_phase() -> tuple[bool, list[str], list[str]]:
     for ratio in ratios:
         k_eff = k - ratio * i_max
         r_bar, r_tail = pm.coherence_over_seeds(k_eff, seeds=3, n=1000, seed0=314)
-        r_inf = st.r_infinity(k_eff / pm.K_CRITICAL)
+        r_inf = ph.r_infinity(k_eff / pm.K_CRITICAL)
         rows.append((ratio, r_inf, float(r_tail.mean()), float(r_bar.mean()),
                      float(pm.per_capita_rate(r_bar.mean()))))
         worst_offset = max(worst_offset, abs(float(r_tail.mean()) - r_inf) / r_inf)
@@ -968,7 +739,7 @@ def check_population_meets_phase() -> tuple[bool, list[str], list[str]]:
     lines.append(f"  |plateau - r_inf| / r_inf = {worst_offset:.2e} "
                  f"(tol 1.2e-1) {'OK' if passed else 'FAIL'}")
 
-    table.append("### 13. The simulated collapse meets the closed-form threshold\n")
+    table.append("### 9. The simulated collapse meets the closed-form threshold\n")
     table.append(
         "The population layer is fed a simulated night; the threshold it is compared "
         "against is algebra. At $K = 2K_c$ the closed form puts the sign change of "
@@ -989,8 +760,8 @@ def check_population_meets_phase() -> tuple[bool, list[str], list[str]]:
         "so includes the climb out of incoherence, while the plateau is taken from "
         "the final quarter. Because both come from the same realizations the "
         "comparison is paired, and it holds at every one of the twenty intensities "
-        "of &sect;8. That gap is the mechanism by which extension 1's "
-        "$t_{\\mathrm{sync}}$ becomes a demographic cost.\n"
+        "of &sect;8. That gap is the mechanism by which the time a swarm spends "
+        "climbing out of incoherence becomes a demographic cost.\n"
     )
     table.append(
         "The **plateau's own** offset from $r_\\infty$ is a different animal: an "
@@ -1026,13 +797,9 @@ CHECKS = (
     ("Duplicated solvers agree", check_duplicated_solvers_agree),
     ("Gaussian critical coupling", check_gaussian_threshold),
     ("Vector-valued grid sampling", check_grid_sampling),
-    # Extension 1: time to synchronization, and noise.
-    ("Extension reuses the same mean-field RHS", check_sync_time_drift_matches),
-    ("Exact Bernoulli transient", check_bernoulli_transient),
-    ("Sync-time criterion recovers the closed form", check_sync_time_criterion),
-    ("Constructed common-r0 start is exact", check_constructed_initial_condition),
-    ("Euler-Maruyama scaling and incoherent floor", check_euler_maruyama_scaling),
-    # Extension 2: coherence as a demographic rate.
+    # A deliberate duplication, kept honest.
+    ("Mean-field RHS duplication holds", check_phase_layer_drift_matches),
+    # The extension: coherence as a demographic rate.
     ("Yearly map is the logistic solved exactly", check_logistic_year_exact),
     ("Light thresholds satisfy their definitions", check_threshold_algebra),
     ("Simulated collapse meets the closed form", check_population_meets_phase),
