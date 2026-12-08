@@ -33,7 +33,9 @@ pane would not run GitHub's client-side math script.
   G. A literal "|" inside a span inside a table row splits the cell, and the whole
      table silently stops being a table -- it renders as one paragraph, with the
      math itself intact, so nothing on the page looks like a LaTeX fault. Write
-     "\\mid" or "\\vert" instead.
+     "\\mid" or "\\vert" instead. The same is true of a "|" inside a code span in a
+     table row, where the cell is split and its tail dropped; there, escape it as
+     "\\|", which is the one place a backslash survives inside code.
 
   E. Single-asterisk emphasis around math does not render: "*the first $K$ with
      $r > 0.25$*" prints every dollar inside it and then eats the next span on the
@@ -149,6 +151,14 @@ def check_file(path: Path) -> list[str]:
 
         line = blank_code(raw)
         where = f"{path.as_posix()}:{number}"
+
+        if raw.lstrip().startswith("|"):
+            for cell in re.split(r"(?<!\\)\|", raw):
+                if cell.count("`") % 2:
+                    problems.append(
+                        f"{where}: a code span crosses a table cell boundary, so an "
+                        f"unescaped '|' inside it splits the row -- ...{cell.strip()[:30]}...")
+                    break
 
         for macro in BAD_MACROS:
             if macro in line:
