@@ -222,13 +222,17 @@ There is a second, much smaller checker:
 python check_markdown_math.py
 ```
 
-It reads every tracked markdown file and exits non-zero on the five ways LaTeX in markdown is
+It reads every tracked markdown file and exits non-zero on the seven ways LaTeX in markdown is
 known to break on GitHub &mdash; an inline span opening against anything but whitespace, a line
-start, `(` or `**`, which is what makes `finite-$N$` and `$0.86$`&ndash;`$0.89$` fail where
-`finite $N$` works; the spacing macros, which render as literal punctuation; the percent macro,
-which is dropped silently; single-asterisk emphasis wrapped around math, which renders none of
-it; and odd dollar parity on a line. Four rounds of rendering faults went into it, each with a
-cause the previous round's check could not see.
+start, `(` or `**`, which is what makes `finite-$N$`, `yr$^{-1}$` and `$0.86$`&ndash;`$0.89$`
+fail where `finite $N$` works; a span closing against a letter or a digit; a span crossing a line
+break, which is what odd dollar parity on a line catches; the spacing macros, which render as
+literal punctuation; the percent macro, which is dropped silently; single-asterisk emphasis
+wrapped around math, which renders none of it; and an unescaped `|` inside math or inside a code
+span in a table row, which splits the cell and quietly stops the whole table being a table. Four
+rounds of rendering faults on this branch went into it, each with a cause the previous round's
+check could not see, and two more rules came from repairing the `extended` branch. Every rule was
+confirmed against GitHub's own renderer rather than reasoned about from the source.
 
 Checks 11&ndash;13 cover extension 2: the yearly map against `solve_ivp` on the same ODE, including that it keeps $N$ inside $[0, N_{\max}]$ for *either* sign of $g$; the threshold identities and the exactness of the $K-I$ degeneracy; and the simulated collapse threshold against the closed-form $I_c$.
 

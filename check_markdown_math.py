@@ -22,8 +22,20 @@ pane would not run GitHub's client-side math script.
      worst of the three, because the sentence still reads as English and only the
      number is wrong. Write the percent sign outside the math instead.
 
-  D. Odd inline-"$" parity on a line, and "$" inside a heading. Round two's rules,
-     kept because they are cheap.
+  D. Odd inline-"$" parity on a line. An inline span may not cross a line break:
+     "$\\tau \\propto\\n(\\hat K - 1)^{-1}$" renders nothing at all. Also "$" inside a
+     heading, which does render but puts the dollars and the backslashes into the
+     generated anchor id.
+
+  F. A span will not close when the character after its "$" is a letter or a digit.
+     "$\\mid$RHS$\\mid$" prints all four dollars. "%", "-" and a quote are fine.
+
+  G. A literal "|" inside a span inside a table row splits the cell, and the whole
+     table silently stops being a table -- it renders as one paragraph, with the
+     math itself intact, so nothing on the page looks like a LaTeX fault. Write
+     "\\mid" or "\\vert" instead. The same is true of a "|" inside a code span in a
+     table row, where the cell is split and its tail dropped; there, escape it as
+     "\\|", which is the one place a backslash survives inside code.
 
   E. Single-asterisk emphasis around math does not render: "*the first $K$ with
      $r > 0.25$*" prints every dollar inside it and then eats the next span on the
@@ -48,6 +60,8 @@ BAD_MACROS = ("\\,", "\\;", "\\!", "\\%")
 # A "$" is a safe opener only after whitespace, start of line, "(" or "*" (bold).
 # Everything else -- a letter, a digit, a hyphen, an en dash -- stops it opening.
 SAFE_BEFORE = re.compile(r"[\s(*]")
+# ...and it will not close against a letter or a digit.  "$x$%" and "$N$-fold" work.
+UNSAFE_AFTER = re.compile(r"[A-Za-z0-9]")
 INLINE_CODE = re.compile(r"`[^`]*`")
 LIST_BULLET = re.compile(r"^(\s*)\*(\s)")
 LONE_STAR = re.compile(r"(?<!\*)\*(?!\*)")
@@ -138,6 +152,14 @@ def check_file(path: Path) -> list[str]:
         line = blank_code(raw)
         where = f"{path.as_posix()}:{number}"
 
+        if raw.lstrip().startswith("|"):
+            for cell in re.split(r"(?<!\\)\|", raw):
+                if cell.count("`") % 2:
+                    problems.append(
+                        f"{where}: a code span crosses a table cell boundary, so an "
+                        f"unescaped '|' inside it splits the row -- ...{cell.strip()[:30]}...")
+                    break
+
         for macro in BAD_MACROS:
             if macro in line:
                 shown = "percent sign is dropped" if macro == "\\%" else "renders literally"
@@ -152,6 +174,19 @@ def check_file(path: Path) -> list[str]:
                     context = line[max(0, column - 12):column + 12].strip()
                     problems.append(
                         f"{where}: '$' opens after {line[column - 1]!r} "
+                        f"and will not render -- ...{context}...")
+            if raw.lstrip().startswith("|"):
+                for opener, closer in zip(columns[::2], columns[1::2]):
+                    if "|" in line[opener:closer]:
+                        problems.append(
+                            f"{where}: '|' inside math in a table row breaks the "
+                            f"table -- ...{line[opener:closer + 1][:30]}...")
+            for column in columns[1::2]:        # closers only
+                after = line[column + 1] if column + 1 < len(line) else ""
+                if after and UNSAFE_AFTER.match(after):
+                    context = line[max(0, column - 12):column + 12].strip()
+                    problems.append(
+                        f"{where}: '$' closes before {after!r} "
                         f"and will not render -- ...{context}...")
 
         if raw.startswith("#") and "$" in line:
