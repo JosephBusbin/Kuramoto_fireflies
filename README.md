@@ -222,10 +222,13 @@ There is a second, much smaller checker:
 python check_markdown_math.py
 ```
 
-It reads every tracked markdown file and exits non-zero on the four ways LaTeX in markdown is
-known to break on GitHub &mdash; an inline span opening against a letter, digit or hyphen; the
-spacing macros, which render as literal punctuation; the percent macro, which is dropped
-silently; and odd dollar parity on a line. Three rounds of rendering faults went into it.
+It reads every tracked markdown file and exits non-zero on the five ways LaTeX in markdown is
+known to break on GitHub &mdash; an inline span opening against anything but whitespace, a line
+start, `(` or `**`, which is what makes `finite-$N$` and `$0.86$`&ndash;`$0.89$` fail where
+`finite $N$` works; the spacing macros, which render as literal punctuation; the percent macro,
+which is dropped silently; single-asterisk emphasis wrapped around math, which renders none of
+it; and odd dollar parity on a line. Four rounds of rendering faults went into it, each with a
+cause the previous round's check could not see.
 
 Checks 11&ndash;13 cover extension 2: the yearly map against `solve_ivp` on the same ODE, including that it keeps $N$ inside $[0, N_{\max}]$ for *either* sign of $g$; the threshold identities and the exactness of the $K-I$ degeneracy; and the simulated collapse threshold against the closed-form $I_c$.
 

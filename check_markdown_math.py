@@ -1,15 +1,19 @@
 """Check that the LaTeX in this repository's markdown actually renders on GitHub.
 
-Three rounds of "the dollar signs are showing" went into this file. Each round had a
+Four rounds of "the dollar signs are showing" went into this file. Each round had a
 different cause, and the check written after round two could not have caught round
 three, so the rules below are the ones verified against what github.com actually
-renders -- not against what a LaTeX compiler would accept.
+renders -- not against what a LaTeX compiler would accept. Round four was verified
+against GitHub's own markdown renderer (the POST /markdown endpoint, which emits the
+<math-renderer> elements the page later turns into equations), because the browser
+pane would not run GitHub's client-side math script.
 
-  A. An inline span will not open when the character before its "$" is a letter, a
-     digit or a hyphen. "finite $N$" renders; "finite-$N$" prints its dollars. When a
-     span fails to open, every later "$" in the block re-pairs offset by one, so a
-     single bad span corrupts correct spans downstream -- which is why this looks
-     like scattered damage rather than one fault.
+  A. An inline span will not open unless the character before its "$" is whitespace,
+     the start of the line, "(" or "*". "finite $N$" renders; "finite-$N$" prints its
+     dollars, and so does the second half of a range written "$0.86$--$0.89$" with an
+     en dash. When a span fails to open, every later "$" in the block re-pairs offset
+     by one, so a single bad span corrupts correct spans downstream -- which is why
+     this looks like scattered damage rather than one fault.
 
   B. The spacing macros "\\," "\\;" and "\\!" are not supported. They come out as a
      literal comma, semicolon and exclamation mark inside the equation.
@@ -20,6 +24,12 @@ renders -- not against what a LaTeX compiler would accept.
 
   D. Odd inline-"$" parity on a line, and "$" inside a heading. Round two's rules,
      kept because they are cheap.
+
+  E. Single-asterisk emphasis around math does not render: "*the first $K$ with
+     $r > 0.25$*" prints every dollar inside it and then eats the next span on the
+     way past. Double-asterisk bold is fine -- "**$r$ is not zero**" renders. The
+     paragraph is the unit, not the line: the emphasis that caused this one opened
+     on one line and closed on the next.
 
 Code spans and fenced code blocks are exempt: a literal "$" is fine there.
 
@@ -35,9 +45,12 @@ import sys
 from pathlib import Path
 
 BAD_MACROS = ("\\,", "\\;", "\\!", "\\%")
-# A "$" is a safe opener after whitespace, start of line, or an opening bracket.
-UNSAFE_BEFORE = re.compile(r"[A-Za-z0-9-]")
+# A "$" is a safe opener only after whitespace, start of line, "(" or "*" (bold).
+# Everything else -- a letter, a digit, a hyphen, an en dash -- stops it opening.
+SAFE_BEFORE = re.compile(r"[\s(*]")
 INLINE_CODE = re.compile(r"`[^`]*`")
+LIST_BULLET = re.compile(r"^(\s*)\*(\s)")
+LONE_STAR = re.compile(r"(?<!\*)\*(?!\*)")
 
 
 def tracked_markdown(root: Path) -> list[Path]:
@@ -71,15 +84,57 @@ def dollar_positions(line: str) -> list[int]:
     return out
 
 
+def blank_math(line: str) -> str:
+    """Blank what sits between paired "$", keeping the delimiters and the columns.
+
+    Asterisks live inside equations too -- "r^{*2}" -- and they are not emphasis.
+    """
+    out = list(line)
+    columns = dollar_positions(line)
+    for opener, closer in zip(columns[::2], columns[1::2]):
+        for i in range(opener + 1, closer):
+            out[i] = " "
+    return "".join(out)
+
+
+def check_emphasis(lines: list[str], first_number: int, where: str) -> list[str]:
+    """Flag single-asterisk emphasis that contains math, across a whole paragraph."""
+    problems: list[str] = []
+    text, numbers = [], []
+    for offset, raw in enumerate(lines):
+        line = blank_math(blank_code(LIST_BULLET.sub(r"\1 \2", raw)))
+        text.append(line)
+        numbers.extend([first_number + offset] * (len(line) + 1))
+    joined = " ".join(text)
+    stars = [m.start() for m in LONE_STAR.finditer(joined)]
+    for opener, closer in zip(stars[::2], stars[1::2]):
+        if "$" in joined[opener:closer]:
+            line_number = numbers[opener] if opener < len(numbers) else first_number
+            problems.append(
+                f"{where}:{line_number}: single-asterisk emphasis around math will "
+                f"not render -- ...{joined[opener:closer + 1].strip()[:60]}...")
+    return problems
+
+
 def check_file(path: Path) -> list[str]:
     problems: list[str] = []
     fenced = False
+    paragraph: list[str] = []
+    paragraph_start = 1
     for number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        if raw.lstrip().startswith("```"):
-            fenced = not fenced
+        is_fence = raw.lstrip().startswith("```")
+        if is_fence or fenced or not raw.strip():
+            if paragraph:
+                problems.extend(
+                    check_emphasis(paragraph, paragraph_start, path.as_posix()))
+                paragraph = []
+            if is_fence:
+                fenced = not fenced
             continue
-        if fenced:
-            continue
+        if not paragraph:
+            paragraph_start = number
+        paragraph.append(raw)
+
         line = blank_code(raw)
         where = f"{path.as_posix()}:{number}"
 
@@ -93,7 +148,7 @@ def check_file(path: Path) -> list[str]:
             problems.append(f"{where}: odd number of inline '$' ({len(columns)})")
         else:
             for column in columns[::2]:          # openers only
-                if column and UNSAFE_BEFORE.match(line[column - 1]):
+                if column and not SAFE_BEFORE.match(line[column - 1]):
                     context = line[max(0, column - 12):column + 12].strip()
                     problems.append(
                         f"{where}: '$' opens after {line[column - 1]!r} "
@@ -101,6 +156,9 @@ def check_file(path: Path) -> list[str]:
 
         if raw.startswith("#") and "$" in line:
             problems.append(f"{where}: '$' in a heading (anchor hazard)")
+
+    if paragraph:
+        problems.extend(check_emphasis(paragraph, paragraph_start, path.as_posix()))
     return problems
 
 

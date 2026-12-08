@@ -269,8 +269,8 @@ named after. It also moves the jump discontinuity in $Z$ from $\phi \approx 0$, 
 clean reading, to the antipode $\phi = \pm 0.5$, where it has none. The two regimes are
 qualitatively different couplings, not variations on each other.
 
-**A threshold without a magic number.** The original criterion was *the first $K$ with
-$r > 0.25$*, where $0.25$ was unexplained. It is now measured: the floor is taken from the
+**A threshold without a magic number.** The original criterion was the first $K$ with
+$r > 0.25$, and the $0.25$ was unexplained. It is now measured: the floor is taken from the
 sweep's own $K = 0$ point and $K_c$ is the first $K$ whose mean $r$ exceeds
 $\text{floor} + 3\text{SD}$, interpolated between grid points. Over 10 seeds at $K = 0$,
 $N = 100$,
@@ -461,7 +461,7 @@ oscillator under noise is pulled back toward the mean phase and only diffuses aw
 
 At $N = 5$ roughly half the realizations never satisfy the criterion at all, and the duty cycle
 — the fraction of the second half of the run spent above the midpoint between the chance floor
-and $\hat r_\infty$ — sits at $0.86$–$0.89$ rather than $1$. Small ensembles synchronize, fall
+and $\hat r_\infty$ — sits at $0.86$ to $0.89$ rather than $1$. Small ensembles synchronize, fall
 apart and resynchronize. A first-passage time is not a meaningful summary of that behaviour, so
 the measurement reports it as **censored** rather than inventing a number. By $N = 50$ the duty
 cycle is $\ge 0.99$ and censoring has essentially vanished; the $\ln N$ law of §7.3 should be read
@@ -508,7 +508,7 @@ beyond $A \approx 0.92A_c$ the majority of realizations produce coherence that c
 separated from the chance level $0.886/\sqrt{500} = 0.040$, and the duty cycle falls to $0.83$ —
 a sixth of the night spent out of the coherent band even on nights that do qualify.
 
-So the operational threshold sits at $A_{\mathrm{night}} \approx 0.23$–$0.24$, below
+So the operational threshold sits at $A_{\mathrm{night}} \approx 0.23$ to $0.24$, below
 $A_c = 0.25$ but not far below, and **the failure mode is not lateness but absence**: the swarm
 has no detectable collective rhythm, on most nights, while $K > K_c$ still holds mathematically.
 
