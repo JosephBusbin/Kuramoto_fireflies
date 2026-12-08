@@ -30,6 +30,11 @@ pane would not run GitHub's client-side math script.
   F. A span will not close when the character after its "$" is a letter or a digit.
      "$\\mid$RHS$\\mid$" prints all four dollars. "%", "-" and a quote are fine.
 
+  G. A literal "|" inside a span inside a table row splits the cell, and the whole
+     table silently stops being a table -- it renders as one paragraph, with the
+     math itself intact, so nothing on the page looks like a LaTeX fault. Write
+     "\\mid" or "\\vert" instead.
+
   E. Single-asterisk emphasis around math does not render: "*the first $K$ with
      $r > 0.25$*" prints every dollar inside it and then eats the next span on the
      way past. Double-asterisk bold is fine -- "**$r$ is not zero**" renders. The
@@ -160,6 +165,12 @@ def check_file(path: Path) -> list[str]:
                     problems.append(
                         f"{where}: '$' opens after {line[column - 1]!r} "
                         f"and will not render -- ...{context}...")
+            if raw.lstrip().startswith("|"):
+                for opener, closer in zip(columns[::2], columns[1::2]):
+                    if "|" in line[opener:closer]:
+                        problems.append(
+                            f"{where}: '|' inside math in a table row breaks the "
+                            f"table -- ...{line[opener:closer + 1][:30]}...")
             for column in columns[1::2]:        # closers only
                 after = line[column + 1] if column + 1 < len(line) else ""
                 if after and UNSAFE_AFTER.match(after):

@@ -229,13 +229,15 @@ There is a second, much smaller checker:
 python check_markdown_math.py
 ```
 
-It reads every tracked markdown file and exits non-zero on the six ways LaTeX in markdown is
+It reads every tracked markdown file and exits non-zero on the seven ways LaTeX in markdown is
 known to break on GitHub &mdash; a span opening against anything but whitespace, a line start,
 `(` or `**`, which is what makes `finite-$N$`, `yr$^{-1}$` and `$0.86$`&ndash;`$0.89$` fail where
 `finite $N$` works; a span closing against a letter or a digit; a span crossing a line break; the
 spacing macros, which render as literal punctuation; the percent macro, which is dropped
-silently; and single-asterisk emphasis wrapped around math, which renders none of it. Every rule
-was confirmed against GitHub's own renderer rather than reasoned about from the source.
+silently; single-asterisk emphasis wrapped around math, which renders none of it; and a literal
+`|` inside math inside a table row, which splits the cell and quietly stops the whole table being
+a table. Every rule was confirmed against GitHub's own renderer rather than reasoned about from
+the source.
 
 ---
 

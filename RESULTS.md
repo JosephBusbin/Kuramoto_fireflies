@@ -971,7 +971,7 @@ Panel (b) is the sharp test, and it uses all 82 collapsing realizations rather t
 intensities where every seed is doomed. The prediction $|g|t = C = 2.9444$ carries no
 asymptotics at all, so there is nothing to excuse:
 
-| | $|g|t$ | vs. $C = 2.9444$ |
+| | $\mid g\mid t$ | vs. $C = 2.9444$ |
 |---|---:|---:|
 | raw, 82 realizations | $3.0690 \pm 0.1469$ | $+4.23$% |
 | whole-year rounding predicts | | $+4.43$% |
