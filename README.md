@@ -85,7 +85,7 @@ Because all four scripts share the same modular solver architecture, you can adj
 
 ## The Simulations
 
-### 1. Infinite $N$ Order Parameter Over Time (`kuramoto_ord_par_sim.py`)
+### 1. Infinite N Order Parameter Over Time (`kuramoto_ord_par_sim.py`)
 
 * **What it shows:** Plots two scenes. The first is the time evolution of the macroscopic coherence $r(t)$ in the first quadrant as an infinite population of oscillators transitions from near-incoherence ($r_0 = 0.05$) to a locked steady state under strong coupling ($K = 4 > K_c$). The second uses modified parameters to start from an almost perfectly synchronized population ($r_0 = 0.95$) under *weak* coupling ($K = 1.5 < K_c$) and watch the coherence collapse: on the Ott–Antonsen manifold the incoherent state $r = 0$ is the stable fixed point, and $r$ relaxes to it exponentially at rate $\gamma - K/2$.
   * *A note on what this is not:* this decay is **not** Landau damping. Landau damping is a distinct phase-mixing phenomenon in the full kinetic (continuity) equation, where coherence decays even though no eigenvalue of the linearization has a negative real part. The Ott–Antonsen reduction cannot exhibit it, because it has already restricted the dynamics to a finite-dimensional invariant manifold on which the decay is an ordinary exponential approach to a stable fixed point. See Strogatz (2000) and Acebrón et al. (2005), which draw exactly this distinction.  
@@ -113,10 +113,10 @@ manim -pqh kuramoto_3d_sync.py Kuramoto3DSynchronization
 
 ```
 
-* **Play around with this:** Adjust `omega_mean` to speed up or slow down the overall flashing cadence, or lower `k_coupling` to `0.5` to see the spheres flash out of sync indefinitely. For a *Gaussian* frequency distribution the threshold is $K_c = 2/(\pi g(0)) = 2\sigma\sqrt{2\pi}/\pi \approx 1.5958\,\sigma$, so the scene as shipped (`omega_std = 1.0`) has $K_c \approx 1.596$, while the solver's own default (`omega_std = 0.8`) would give $K_c \approx 1.277$. Note that this is *not* the Lorentzian $K_c = 2\gamma$ used by simulations 1 and 3.
+* **Play around with this:** Adjust `omega_mean` to speed up or slow down the overall flashing cadence, or lower `k_coupling` to `0.5` to see the spheres flash out of sync indefinitely. For a *Gaussian* frequency distribution the threshold is $K_c = 2/(\pi g(0)) = 2\sigma\sqrt{2\pi}/\pi \approx 1.5958\sigma$, so the scene as shipped (`omega_std = 1.0`) has $K_c \approx 1.596$, while the solver's own default (`omega_std = 0.8`) would give $K_c \approx 1.277$. Note that this is *not* the Lorentzian $K_c = 2\gamma$ used by simulations 1 and 3.
 
 
-### 3. Infinite $N$ Pitchfork Bifurcation Diagram (`kuramoto_k_bifur_sim.py`)
+### 3. Infinite N Pitchfork Bifurcation Diagram (`kuramoto_k_bifur_sim.py`)
 
 * **What it shows:** Draws the classic steady-state phase transition curve ($r_\infty$ vs. $K$) with a dashed red marker at the critical threshold $K_c = 2\gamma$.
 * **The Approach:** Duplicates `kuramoto_oa_ode` and `solve_order_parameter` from Simulation 1 (so the script stands alone) and drives them from a parameter sweep (`sweep_coupling_strength`). For each $K \in [0, 6]$, it integrates the ODE out to $t_{\max} = 120$ (long enough to overcome critical slowing down right near $K_c$) and records the final converged value `r_trajectory[-1]`. `validate_closed_form.py` checks that the two copies of the solver still agree, and that this swept curve matches the closed form $r_\infty = \sqrt{1 - 2\gamma/K}$.
@@ -161,8 +161,8 @@ manim -pqh kuramoto_led_firesync_bifur.py PRCShapeComparison
 Simulations 1&ndash;5 ask *whether* a population synchronizes. This extension asks *how long it takes*, and what artificial light at night does to that time. It is plotted rather than animated &mdash; the results are quantitative (error bars, log axes, fitted slopes) and the figures are wanted as vector PDFs, so `matplotlib` writes them straight into `figures/` and `make_figures.py` is not involved.
 
 * **What it shows:**
-  * **Part A** &mdash; time to synchronization across a log-spaced ladder of population sizes, $N = 5$ to $10^5$, with no noise. The infinite-$N$ case is not simulated at all: the Ott&ndash;Antonsen ODE is a Bernoulli equation, so its transient and its synchronization time are both known in closed form, and the finite-$N$ measurements are checked against them.
-  * **Part B** &mdash; the same ladder with independent white noise on every oscillator, after Acebr&oacute;n et al. (2005) &sect;III eq. 23. The infinite-$N$ limit here needs a circular-moment hierarchy rather than a scalar ODE, because the Ott&ndash;Antonsen manifold is not invariant under noise.
+  * **Part A** &mdash; time to synchronization across a log-spaced ladder of population sizes, $N = 5$ to $10^5$, with no noise. The infinite $N$ case is not simulated at all: the Ott&ndash;Antonsen ODE is a Bernoulli equation, so its transient and its synchronization time are both known in closed form, and the finite $N$ measurements are checked against them.
+  * **Part B** &mdash; the same ladder with independent white noise on every oscillator, after Acebr&oacute;n et al. (2005) &sect;III eq. 23. The infinite $N$ limit here needs a circular-moment hierarchy rather than a scalar ODE, because the Ott&ndash;Antonsen manifold is not invariant under noise.
   * **Artificial light** &mdash; masking lowers the effective coupling and spurious flash cues raise the noise, and both act on the single ratio $\hat K = K_{\mathrm{eff}}/2(\gamma + D)$.
 * **The headline:** synchronization time grows like $\ln N$. Small populations are *faster*, not slower, because a random incoherent start has $r_0 \approx 0.886/\sqrt N$, so a small ensemble begins much closer to synchrony by chance and skips most of the slow escape from incoherence.
 * **The control parameter is $\hat K$, never $K$.** Noise raises the threshold by exactly as much as frequency spread does, so holding $K$ fixed while adding noise walks the system toward threshold and confuses "noise adds jitter" with "noise approaches the critical point." Every sweep holds $\hat K$ fixed and rescales $K$.
@@ -215,13 +215,27 @@ The animations are only worth as much as the numerics behind them, so the solver
 python validate_closed_form.py
 ```
 
-Sixteen checks, each against an exact result. The first five cover simulations 1&ndash;5: the swept order parameter against the closed form $r_\infty = \sqrt{1 - 2\gamma/K}$, the $\mathcal{O}(N)$ mean-field shortcut against the brute-force $\mathcal{O}(N^2)$ double sum, the two duplicated copies of the solver against each other, the Gaussian threshold formula, and the grid resampling. Checks 6&ndash;13 cover extension 1: the exact Bernoulli transient, the synchronization criterion recovering its own closed-form answer when fed an exact trajectory, the constructed initial condition, the noisy hierarchy against the von Mises stationary state *mode by mode*, discretization convergence and the frequency quadrature, the stochastic integrator against $\mathrm{Var}(\theta) = 2Dt$, and the finite-$N$ ensemble against the infinite-$N$ hierarchy.
+Sixteen checks, each against an exact result. The first five cover simulations 1&ndash;5: the swept order parameter against the closed form $r_\infty = \sqrt{1 - 2\gamma/K}$, the $\mathcal{O}(N)$ mean-field shortcut against the brute-force $\mathcal{O}(N^2)$ double sum, the two duplicated copies of the solver against each other, the Gaussian threshold formula, and the grid resampling. Checks 6&ndash;13 cover extension 1: the exact Bernoulli transient, the synchronization criterion recovering its own closed-form answer when fed an exact trajectory, the constructed initial condition, the noisy hierarchy against the von Mises stationary state *mode by mode*, discretization convergence and the frequency quadrature, the stochastic integrator against $\mathrm{Var}(\theta) = 2Dt$, and the finite $N$ ensemble against the infinite $N$ hierarchy.
 
 Checks 14&ndash;16 cover extension 2: the yearly map against `solve_ivp` on the same ODE, including that it keeps $N$ inside $[0, N_{\max}]$ for *either* sign of $g$; the threshold identities and the exactness of the $K-I$ degeneracy; and the simulated collapse threshold against the closed-form $I_c$.
 
 Checks 13 and 16 are the only ones that compare two independent codepaths with *each other* rather than against a formula, which makes them the ones that would catch the two halves of the study disagreeing about what $\hat K$ or $D$ mean, or the two layers of extension 2 disagreeing about $K - I$. Check 14 was verified to be load-bearing rather than assumed: swapping the exact map back for an Euler step makes it fail on both of its criteria.
 
 It exits nonzero if any tolerance is breached, and writes its results table to `data/validation_table.md`. The table and a discussion of where the numerics *do* deviate (right at the critical point) are in [`RESULTS.md`](RESULTS.md).
+
+There is a second, much smaller checker:
+
+```bash
+python check_markdown_math.py
+```
+
+It reads every tracked markdown file and exits non-zero on the six ways LaTeX in markdown is
+known to break on GitHub &mdash; a span opening against anything but whitespace, a line start,
+`(` or `**`, which is what makes `finite-$N$`, `yr$^{-1}$` and `$0.86$`&ndash;`$0.89$` fail where
+`finite $N$` works; a span closing against a letter or a digit; a span crossing a line break; the
+spacing macros, which render as literal punctuation; the percent macro, which is dropped
+silently; and single-asterisk emphasis wrapped around math, which renders none of it. Every rule
+was confirmed against GitHub's own renderer rather than reasoned about from the source.
 
 ---
 
