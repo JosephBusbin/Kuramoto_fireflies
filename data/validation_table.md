@@ -112,7 +112,7 @@ The population layer advances one year with the closed-form solution of $\dot N 
 
 $$N_{n+1} = \frac{N_{\max} N_n e^{g}}{N_{\max} + N_n (e^{g}-1)},$$
 
-rather than with an Euler step. Checked against `solve_ivp` at $\texttt{rtol}=10^{-12}$ on the domain where the ODE still has a solution at $t=1$:
+Checked against `solve_ivp` at $\texttt{rtol}=10^{-12}$ on the domain where the ODE still has a solution at $t=1$:
 
 | quantity | worst over the grid |
 |---|---|
@@ -120,7 +120,7 @@ rather than with an Euler step. Checked against `solve_ivp` at $\texttt{rtol}=10
 | relative error vs. the linear limit as $g \to 0$ | $2.9e-16$ |
 | $[0, N_{\max}]$ invariant, either sign of $g$ | yes |
 
-The invariance row is the one worth having. For $g<0$ and $N>N_{\max}$ both factors of $gN(1-N/N_{\max})$ are negative, so $\dot N>0$ and the solution diverges in finite time; the exact map reproduces that where it is real and never leaves the interval where it is not. An Euler step has no such guarantee &mdash; it sends $N$ negative from inside the interval once $|g| \gtrsim 1.4$, and this model runs at $g \in [-1, 0.73]$.
+The invariance row is the one worth having. For $g<0$ and $N>N_{\max}$ both factors of $gN(1-N/N_{\max})$ are negative, so $\dot N>0$ and the solution diverges in finite time; the exact map reproduces that where it is real and never leaves the interval where it is not, so a real blow-up is never manufactured on a trajectory that has none.
 
 
 ### 8. The light thresholds satisfy their defining equations

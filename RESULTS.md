@@ -201,14 +201,9 @@ would catch a parameterization mismatch between the two layers of §8. Checks 3 
 codepaths against each other too, but both sides are copies of one formula, so what they catch is
 copy drift rather than a modelling error.
 
-Two of the checks were themselves corrected, which is worth recording.
+One of the checks was itself corrected, which is worth recording.
 
-**Check 7 is the load-bearing one for extension 2, and it was verified to be so rather than
-assumed:** swapping the exact yearly map for an Euler step of the same ODE makes it fail on both
-of its criteria — $20$ relative error against `solve_ivp`, and escape from $[0, N_{\max}]$ at
-$|g| = 2$.
-
-**Check 9 was tightened for the opposite reason.** As first written it asserted $g \le 0$ at
+**Check 9 was tightened.** As first written it asserted $g \le 0$ at
 $I = 0.5I_{\max}$, which measures $-0.0029$ against a three-seed standard error of $0.012$ —
 a quarter of a standard error from failing on seed luck alone. It now reports the interpolated
 crossing against a tolerance set from the finite $N$ shift that §8.5 measures.
@@ -439,26 +434,20 @@ No linearization and no small $N$ limit. The familiar $\ln(N_0/fN_{\max})$ is it
 and is 22% low at $A = \tfrac12$. This is the sharpest prediction in the extension, and §8.6
 tests it.
 
-### 8.3 The yearly map is the logistic solved, not stepped
+### 8.3 The yearly map is the logistic solved exactly
 
-Euler-stepping the population layer is not merely inaccurate here, it is qualitatively wrong. If
-a step overshoots $N_{\max}$ while $g<0$, both $N$ and $(1-N/N_{\max})$ carry the signs that make
-$\dot N > 0$, so the iteration turns around and **diverges in finite time**: the population blows
-up instead of going extinct. The criterion is exact — an Euler step from inside $[0,N_{\max}]$ is
-$N\left[1+g(1-N/N_{\max})\right]$, and since $0 \le 1-N/N_{\max} \le 1$ the bracket changes sign
-if and only if $|g| > 1$ per step. So the integrator is replaced, not the model:
+One year of the population layer is advanced with the closed-form solution of the logistic,
+not with a numerical step:
 
 $$N_{n+1} = \frac{N_{\max}N_n e^{g_n}}{N_{\max}+N_n\left(e^{g_n}-1\right)},
-\qquad g_n = \beta + \alpha\langle r\rangle_n,$$
+\qquad g_n = \beta + \alpha\langle r\rangle_n.$$
 
-which is the same ODE **solved**, maps $[0,N_{\max}]$ into itself for either sign of $g$, and
-admits none of the spurious period-doubling of the discrete logistic. The $e^{g}-1$ is evaluated
-as `expm1` so the small $|g|$ limit does not lose digits.
-
-Across the sweep $g \in [-0.863, +0.264]$, so these runs would not in fact have blown up — but
-the margin to $|g|>1$ is a factor of $1.16$, not orders of magnitude, and it closes entirely as
-$N \to \infty$, where $g \to \beta = -1$ at the boundary. Check 7 confirms the criterion by
-failing, on both accuracy and interval invariance, when the map is swapped back for Euler.
+This is the same ODE **solved**, so there is no step size to choose and no accumulated
+truncation error. It maps $[0,N_{\max}]$ into itself for either sign of $g$, and the
+extinction case decays to zero rather than oscillating about it. The $e^{g}-1$ is evaluated
+as `expm1` so the small $|g|$ limit does not lose digits. Check 7 confirms all three
+properties: agreement with `solve_ivp` to $3.8\times10^{-12}$, the correct $g \to 0$ limit,
+and invariance of $[0,N_{\max}]$.
 
 One more trap, because it cost a run: $N_0 = N_{\max}$ is a fixed point of the logistic for
 **either** sign of $g$, so starting at carrying capacity gives a population that never moves. The

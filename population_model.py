@@ -50,12 +50,10 @@ Three things are worth knowing before reading the code.
    1/(alpha * (r* - r)) and so diverges as (I - I_c)^-1 -- the same critical slowing
    down that governs the approach to coherence itself, one layer up.
 
-3. The yearly map is the EXACT solution of the logistic over one year, not an Euler
-   step. This matters rather than being fastidious: for g < 0 and N > N_max both
-   factors of g*N*(1 - N/N_max) are negative, so dN/dt > 0 and the population diverges
-   in finite time. A discrete step that overshoots N_max lands there and the run blows
-   up instead of going extinct. Integrating exactly removes the failure mode without
-   changing the model. See `logistic_year`, and check 7 of validate_closed_form.py.
+3. The yearly map is the EXACT solution of the logistic over one year. There is no
+   step size to choose and no truncation error to accumulate, [0, N_max] is invariant
+   for either sign of g, and the extinction case decays to zero. See `logistic_year`,
+   and check 7 of validate_closed_form.py.
 
 N = N_max is a fixed point for either sign of g, so runs start at half capacity.
 
@@ -206,7 +204,7 @@ def k_hat_of_intensity(intensity: float, k_coupling: float = K_MAIN,
 def logistic_year(n: np.ndarray | float, g: np.ndarray | float,
                   n_max: float = N_MAX,
                   years: float = YEARS_PER_STEP) -> np.ndarray | float:
-    """Advance the logistic exactly by `years`, rather than taking an Euler step.
+    """Advance the logistic exactly by `years`.
 
         N(t+T) = N_max * N * exp(g*T) / (N_max + N * (exp(g*T) - 1))
 
@@ -216,9 +214,8 @@ def logistic_year(n: np.ndarray | float, g: np.ndarray | float,
 
     For 0 <= N <= N_max the denominator is bounded away from zero for either sign of g,
     so the interval is invariant and the extinction case decays rather than diverging.
-    The map does still reproduce the genuine finite-time blow-up of the ODE for N > N_max
-    with g < 0, because that blow-up is real; the point is that it does not manufacture
-    one for trajectories where the ODE has none, which an Euler step does.
+    Outside the interval the map still reproduces the genuine finite-time blow-up of the
+    ODE for N > N_max with g < 0, because that blow-up is real.
     """
     n = np.asarray(n, dtype=float)
     growth = np.asarray(g, dtype=float) * years

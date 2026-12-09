@@ -27,8 +27,7 @@ Check 6 guards a duplication that is deliberate:
 Checks 7-9 cover the extension (coherence as a demographic rate):
 
   7. The yearly map against solve_ivp on the same logistic ODE, and that it keeps N
-     inside [0, N_max] for either sign of g. This is the load-bearing one: an Euler
-     step of the same ODE fails it on both criteria.
+     inside [0, N_max] for either sign of g.
   8. The two light-threshold identities, and the exactness of the K - I degeneracy
      in the phase layer's drift.
   9. The simulated collapse threshold against the closed-form I_c. This is the only
@@ -495,18 +494,18 @@ def check_phase_layer_drift_matches() -> tuple[bool, list[str], list[str]]:
 
 
 # ----------------------------------------------------------------------------------
-# Check 7: the yearly map is the logistic solved exactly, not Euler-stepped
+# Check 7: the yearly map is the logistic solved exactly
 # ----------------------------------------------------------------------------------
 
 def check_logistic_year_exact() -> tuple[bool, list[str], list[str]]:
-    """The yearly map is the logistic solved, not Euler-stepped.
+    """The yearly map is the logistic solved exactly.
 
     Three things at once: that the map reproduces the ODE to solver tolerance, that
     the g -> 0 limit comes out as "nothing happens" rather than as a cancellation, and
     that [0, N_max] is invariant for EITHER sign of g. The last is the one with teeth:
-    for g < 0 and N > N_max the logistic genuinely diverges in finite time, so an
-    integrator that can leave the interval can manufacture a divergence from a
-    trajectory that has none.
+    for g < 0 and N > N_max the logistic genuinely diverges in finite time, so staying
+    inside the interval is what keeps a real blow-up from appearing on a trajectory
+    that has none.
     """
     lines: list[str] = []
     table: list[str] = []
@@ -570,7 +569,7 @@ def check_logistic_year_exact() -> tuple[bool, list[str], list[str]]:
         "The population layer advances one year with the closed-form solution of "
         "$\\dot N = gN(1-N/N_{\\max})$,\n\n"
         "$$N_{n+1} = \\frac{N_{\\max} N_n e^{g}}{N_{\\max} + N_n (e^{g}-1)},$$\n\n"
-        "rather than with an Euler step. Checked against `solve_ivp` at "
+        "Checked against `solve_ivp` at "
         "$\\texttt{rtol}=10^{-12}$ on the domain where the ODE still has a solution "
         "at $t=1$:\n"
     )
@@ -586,9 +585,8 @@ def check_logistic_year_exact() -> tuple[bool, list[str], list[str]]:
         "The invariance row is the one worth having. For $g<0$ and $N>N_{\\max}$ both "
         "factors of $gN(1-N/N_{\\max})$ are negative, so $\\dot N>0$ and the solution "
         "diverges in finite time; the exact map reproduces that where it is real and "
-        "never leaves the interval where it is not. An Euler step has no such "
-        "guarantee &mdash; it sends $N$ negative from inside the interval once "
-        "$|g| \\gtrsim 1.4$, and this model runs at $g \\in [-1, 0.73]$.\n"
+        "never leaves the interval where it is not, so a real blow-up is never "
+        "manufactured on a trajectory that has none.\n"
     )
     return passed, lines, table
 

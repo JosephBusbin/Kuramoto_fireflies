@@ -167,7 +167,7 @@ Simulations 1&ndash;5 ask *whether* a swarm synchronizes. None of them asks what
   * **Population**, on the scale of a generation. Logistic growth whose per-capita rate is last season's coherence, $g(r) = \beta + \alpha r$ with $\alpha > 0$ and $\beta < 0$.
 * **The headline:** the two thresholds are not the same. Synchrony disappears at $I_{\max} = K - K_c$; the population collapses at $I_c = K - K_c/(1 - r^{*2})$, and the gap $K_c r^{*2}/(1-r^{*2})$ is strictly positive for *every* admissible choice of the constants. There is always a band of light intensity in which the display is still visibly synchronous and the population is going extinct. Simulating real nights rather than idealized plateaux widens that band by a further 5%.
 * **One effective parameter.** $K$ and $I$ enter the phase layer only through $K - I$, so a two-dimensional sweep collapses to one dimension. Three couplings are run to demonstrate it rather than to assume it.
-* **The yearly map is the logistic solved, not Euler-stepped.** This is not fastidiousness: an Euler step from inside $[0, N_{\max}]$ leaves the interval exactly when $|g| > 1$, and with $g < 0$ beyond $N_{\max}$ the population *diverges in finite time* instead of going extinct. The runs here reach $|g| = 0.86$, so the margin is 16%, and the exact map removes the failure mode entirely while leaving the model untouched.
+* **The yearly map is the logistic solved exactly.** One year is advanced with the closed-form solution of the logistic rather than a numerical step, so there is no step size to choose, $[0, N_{\max}]$ is invariant for either sign of $g$, and extinction decays to zero instead of oscillating. Check 7 verifies it against `solve_ivp`, checks its $g \to 0$ limit, and confirms the invariance.
 * **How to run:**
 ```bash
 # compute all three sweeps once and cache them (~19 min, timed on completion)
@@ -212,7 +212,7 @@ confirmed against GitHub's own renderer rather than reasoned about from the sour
 
 Checks 7&ndash;9 cover extension 2: the yearly map against `solve_ivp` on the same ODE, including that it keeps $N$ inside $[0, N_{\max}]$ for *either* sign of $g$; the threshold identities and the exactness of the $K-I$ degeneracy; and the simulated collapse threshold against the closed-form $I_c$.
 
-Check 9 is the only one that puts a particle simulation on one side rather than comparing two evaluations of formulas, which makes it the one that would catch the two layers of extension 2 disagreeing about $K - I$. Checks 3 and 6 compare two codepaths against each other too, but both sides are copies of one formula, so what they catch is copy drift. Check 7 was verified to be load-bearing rather than assumed: swapping the exact map back for an Euler step makes it fail on both of its criteria.
+Check 9 is the only one that puts a particle simulation on one side rather than comparing two evaluations of formulas, which makes it the one that would catch the two layers of extension 2 disagreeing about $K - I$. Checks 3 and 6 compare two codepaths against each other too, but both sides are copies of one formula, so what they catch is copy drift.
 
 It exits nonzero if any tolerance is breached, and writes its results table to `data/validation_table.md`. The table and a discussion of where the numerics *do* deviate (right at the critical point) are in [`RESULTS.md`](RESULTS.md).
 
