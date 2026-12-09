@@ -212,7 +212,7 @@ confirmed against GitHub's own renderer rather than reasoned about from the sour
 
 Checks 7&ndash;9 cover extension 2: the yearly map against `solve_ivp` on the same ODE, including that it keeps $N$ inside $[0, N_{\max}]$ for *either* sign of $g$; the threshold identities and the exactness of the $K-I$ degeneracy; and the simulated collapse threshold against the closed-form $I_c$.
 
-Check 9 is the only one that compares two independent codepaths with *each other* rather than against a formula, which makes it the one that would catch the two layers of extension 2 disagreeing about $K - I$. Check 7 was verified to be load-bearing rather than assumed: swapping the exact map back for an Euler step makes it fail on both of its criteria.
+Check 9 is the only one that puts a particle simulation on one side rather than comparing two evaluations of formulas, which makes it the one that would catch the two layers of extension 2 disagreeing about $K - I$. Checks 3 and 6 compare two codepaths against each other too, but both sides are copies of one formula, so what they catch is copy drift. Check 7 was verified to be load-bearing rather than assumed: swapping the exact map back for an Euler step makes it fail on both of its criteria.
 
 It exits nonzero if any tolerance is breached, and writes its results table to `data/validation_table.md`. The table and a discussion of where the numerics *do* deviate (right at the critical point) are in [`RESULTS.md`](RESULTS.md).
 

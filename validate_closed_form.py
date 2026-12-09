@@ -679,10 +679,13 @@ def check_threshold_algebra() -> tuple[bool, list[str], list[str]]:
 def check_population_meets_phase() -> tuple[bool, list[str], list[str]]:
     """The simulated collapse sits where the algebra says, up to the finite-N offset.
 
-    The only check here that compares two independent codepaths rather than code
-    against a formula: one side is a particle simulation of a night, the other is the
-    closed form, and they may differ only by effects that can be named and bounded. Two of them sit here, and they are not the same kind of
-    thing. The night average falls below its own plateau because the night includes
+    The only check here that puts a particle simulation on one side rather than
+    comparing two evaluations of formulas: one side is a night of the phase layer, the
+    other is the closed form, and they may differ only by effects that can be named
+    and bounded. Two of them sit here, and they are not the same kind of thing.
+    (Checks 3 and 6 also compare two codepaths, but both sides are copies of one
+    formula, so what they catch is copy drift.)
+    The night average falls below its own plateau because the night includes
     the climb out of incoherence -- a paired comparison on the same realizations, so
     it is resolved at any seed count. The plateau's own offset from the continuum
     r_infinity is a finite-N effect of order N^(-1/2) whose sign depends on distance

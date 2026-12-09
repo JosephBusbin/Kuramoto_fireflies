@@ -195,9 +195,11 @@ headline numbers:
 | 9 | simulated collapse threshold vs. the closed-form $I_c$ | $0.014$ in $I/I_{\max}$ |
 
 Checks 2, 3, 5, 6 and 8 are exact identities and come out at machine precision. Check 9 is the
-loosest, because both of its sides carry sampling noise, and it is the only one comparing two
-codepaths against each other rather than against theory — which is what would catch a
-parameterization mismatch between the two layers of §8.
+loosest, because its simulated side carries sampling noise, and it is the only one that puts a
+particle simulation on one side rather than comparing two evaluations of formulas — which is what
+would catch a parameterization mismatch between the two layers of §8. Checks 3 and 6 compare two
+codepaths against each other too, but both sides are copies of one formula, so what they catch is
+copy drift rather than a modelling error.
 
 Two of the checks were themselves corrected, which is worth recording.
 
@@ -455,7 +457,7 @@ as `expm1` so the small $|g|$ limit does not lose digits.
 
 Across the sweep $g \in [-0.863, +0.264]$, so these runs would not in fact have blown up — but
 the margin to $|g|>1$ is a factor of $1.16$, not orders of magnitude, and it closes entirely as
-$N \to \infty$, where $g \to \beta = -1$ at the boundary. Check 11 confirms the criterion by
+$N \to \infty$, where $g \to \beta = -1$ at the boundary. Check 7 confirms the criterion by
 failing, on both accuracy and interval invariance, when the map is swapped back for Euler.
 
 One more trap, because it cost a run: $N_0 = N_{\max}$ is a fixed point of the logistic for
@@ -487,11 +489,12 @@ couplings, $1.5K_c$, $2K_c$ and $3K_c$, each swept in $I$, fall on one curve.
 
 The sweep contains an exact instance of it. $(K-I)/K_c = 1.500$ occurs **twice** — once as
 $K = 1.5K_c$ unlit, once as $K = 3K_c$ at half its maximum intensity — and both give
-$\langle r\rangle = 0.5798$. Check 12 confirms the degeneracy at the level of the drift itself:
+$\langle r\rangle = 0.5798$. Check 8 confirms the degeneracy at the level of the drift itself:
 two different $(K,I)$ pairs with the same difference agree to $1.4\times10^{-17}$.
 
-Every one of the 24 points agrees with the closed form to within $0.010$ in $r$, except the
-single near-threshold point at $\hat K = 1.02$, which sits $+0.041$ high. That is finite-size
+Twenty-one of the 24 points agree with the closed form to within $0.010$ in $r$. The three
+nearest threshold do not, and all three miss it upward: $\hat K = 1.08$ by $+0.010$,
+$\hat K = 1.04$ by $+0.027$, and $\hat K = 1.02$ by $+0.041$. That is finite-size
 **critical rounding** — $r$ is a non-negative quantity whose fluctuations at finite $N$ do not
 vanish when its mean does, so the measured plateau is lifted above $r_\infty$ inside the critical
 region [Hong et al. 2015] — and it is why every conclusion below is drawn away from $I_{\max}$
@@ -649,7 +652,8 @@ therefore the DLL search path. The tell is an exit with no traceback at all: a P
 leaves a traceback, a missing DLL leaves a Windows event-log entry. Check `Get-WinEvent` before
 theorising.
 
-**Always `conda activate MATH441_project_env` before running anything in this repository.**
+**Always `conda activate kuramoto_project_env` — the name `environment.yml` creates — before
+running anything in this repository.**
 
 ---
 

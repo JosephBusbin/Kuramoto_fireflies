@@ -43,6 +43,9 @@ means, so an older render carrying the same scene name is wrong rather than mere
 | `01_order_parameter_sync.{mp4,png}` | $r(t)$ rising to the coherent state, $K = 4 > K_c$ |
 | `02_order_parameter_decay.{mp4,png}` | $r(t)$ decaying from $r_0 = 0.95$, $K = 1.5 < K_c$ |
 | `03_ensemble_3d.{mp4,png}` | $N = 1000$ Gaussian ensemble, 35 tracked oscillators flashing |
+| `04_pitchfork_bifurcation.{mp4,png}` | $r_\infty$ vs. $K$ with $K_c = 2\gamma$ marked |
+| `05_prc_bifurcation.{mp4,png}` | PRC sweep, mean over seeds with $\pm 1$ SD band |
+| `06_prc_shape_comparison.{mp4,png}` | symmetric PRC vs. asymmetric PRC vs. sine |
 
 One caveat on `03_ensemble_3d.png`. Manim's `-s` flag renders a scene's **final** frame, and
 by then the ensemble is synchronized — so every sphere carries the *same* colour, and the
@@ -51,9 +54,6 @@ not an empty one: phase is encoded in colour, so coherence means uniformity, and
 frame cannot distinguish "all in step, between flashes" from "nothing happening". The
 mid-run frames of the video, where the population is still incoherent, show the mixed
 blue/yellow speckle. Watch the mp4 for this scene; the png is a thumbnail, not the result.
-| `04_pitchfork_bifurcation.{mp4,png}` | $r_\infty$ vs. $K$ with $K_c = 2\gamma$ marked |
-| `05_prc_bifurcation.{mp4,png}` | PRC sweep, mean over seeds with $\pm 1$ SD band |
-| `06_prc_shape_comparison.{mp4,png}` | symmetric PRC vs. asymmetric PRC vs. sine |
 
 ## The extension figures
 
