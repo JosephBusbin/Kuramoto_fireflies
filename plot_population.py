@@ -25,6 +25,7 @@ from pathlib import Path
 
 import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.patches import Patch
 
 import phase_layer as ph
 import population_model as pm
@@ -307,9 +308,17 @@ def figure_window(cache: dict, meta: dict) -> None:
     ax.contour(ratio, rs, 1.0 - fate, levels=[0.5], colors=[CAT[1]],
                linewidths=1.8, zorder=2)
     admissible = i_c_curve >= 0.0
-    ax.plot(i_c_curve[admissible], rs[admissible], color=INK, lw=1.6, zorder=3,
-            label=r"$I_c(r^\ast)$ closed form")
-    ax.plot([], [], color=CAT[1], lw=1.8, label=r"$I_c(r^\ast)$ simulated")
+    # Carry the curve to its exact exit point, I_c = 0 at r* = sqrt(1 - Kc/K), so that it
+    # meets the marker below. The r* grid steps by 0.025, so the last admissible row is
+    # r* = 0.70 at I_c = 0.039*Imax, and without this the curve stops visibly short and
+    # reads as missing data rather than as a boundary leaving the plane.
+    ax.plot(np.append(i_c_curve[admissible], 0.0),
+            np.append(rs[admissible], r_doomed),
+            color=INK, lw=1.6, zorder=3, label=r"$I_c(r^\ast)$ closed form")
+    # A contour carries no legend handle of its own, so this empty line stands in for the
+    # orange staircase. It is the boundary of the filled region, not a separate curve.
+    ax.plot([], [], color=CAT[1], lw=1.8,
+            label=r"its boundary: $I_c(r^\ast)$ simulated")
 
     ax.plot([0.0], [r_doomed], marker="o", ms=5.0, color=INK, ls="none", zorder=4,
             label=rf"$r^\ast = \sqrt{{1-K_c/K}} = {r_doomed:.3f}$: doomed unlit")
@@ -317,12 +326,9 @@ def figure_window(cache: dict, meta: dict) -> None:
     ax.axvline(1.0, color=INK2, ls=":", lw=1.0, zorder=1)
     ax.annotate(r"$I_{\max}$: synchrony ends", xy=(1.0, 0.55), xytext=(-4, 0),
                 textcoords="offset points", ha="right", color=INK2, fontsize=8)
-    i_c_measured = measured_threshold(main["i_over_imax"], main["r_bar_mean"], r_star)
-    ax.plot([i_c_measured], [r_star], marker="o", ms=6.5, mfc="white", mec=INK,
-            mew=1.4, zorder=5)
-    ax.annotate(rf"$r^\ast = {r_star:.3f}$, the run of fig. 13",
-                xy=(i_c_measured, r_star), xytext=(-8, -14),
-                textcoords="offset points", ha="right", color=INK, fontsize=8)
+    # The marker for the chosen r* and its cross-reference have been removed: the panel
+    # was crowded, and a figure number written into the image cannot follow the
+    # document's renumbering. The caption carries both, where they stay adjustable.
     ax.annotate("population persists", xy=(0.26, 0.36), color=INK, fontsize=9)
     ax.annotate("population collapses", xy=(0.60, 0.82), color=RAMP5[4], fontsize=9)
 
@@ -331,7 +337,13 @@ def figure_window(cache: dict, meta: dict) -> None:
     ax.set_xlim(0.0, 1.04)
     ax.set_ylim(rs.min(), rs.max())
     ax.set_title("Where synchrony survives the light and the population does not")
-    ax.legend(loc="lower left", fontsize=7.5)
+    # The filled region is the largest element on the panel and had no key entry at all.
+    # The swatch carries the fill colour with the contour colour as its edge, so the key
+    # itself shows that the staircase is that region's boundary rather than a third curve.
+    handles, _ = ax.get_legend_handles_labels()
+    handles.insert(0, Patch(facecolor=RAMP5[1], alpha=0.45, edgecolor=CAT[1], lw=1.2,
+                            label="population collapses (simulated)"))
+    ax.legend(handles=handles, loc="lower left", fontsize=7.5)
     save(fig, "16_persistence_window")
 
     # The shift of the whole boundary, which the prose must not call constant.

@@ -140,7 +140,7 @@ I_OVER_IMAX_COLLAPSE = (0.0, 0.15, 0.30, 0.45, 0.60, 0.75, 0.88, 0.96)
 
 # The (I, r*) plane of figure 16 costs nothing extra: the phase layer has already been
 # run at every I, so the fate at any other r* is a comparison, not a new simulation.
-R_STAR_PLANE = tuple(np.round(np.linspace(0.15, 0.90, 31), 6))
+R_STAR_PLANE = tuple(np.round(np.linspace(0.025, 0.90, 36), 6))
 
 QUICK_I = (0.0, 0.30, 0.47, 0.53, 0.72, 0.95)
 QUICK_I_COLLAPSE = (0.0, 0.45, 0.88)
