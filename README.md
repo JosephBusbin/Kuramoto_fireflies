@@ -28,9 +28,9 @@ This is a result about a model, not a measurement of real fireflies. The biologi
 
 ## How this was made
 
-This began as a group project for a nonlinear dynamics course, with Ryan Flanagan as my partner. The original idea, motivation and direction were mine `[CONFIRM wording with Ryan]`: the firefly question, the 3D flashing swarm, the choice of the firefly phase-response paper, and the idea of treating synchrony as a birth rate, whose equations I proposed.
+This began as a group project for a nonlinear dynamics course, with Ryan Flanagan as my partner. The original motivation was mine, but the direction toward fireflies and the population extension were a group effort.
 
-I worked with AI coding assistants (Google Gemini, then Claude), and we reviewed each other. I asked for critiques before code was written. The assistants wrote much of the code `[CONFIRM]`, challenged the design and caught errors; I caught theirs too. For example, they showed that one of my model's constants could not be told apart from another, so I dropped it. I read the published version line by line, sent back corrections, and cut anything I could not defend myself.
+I worked with AI coding assistants (Google Gemini, then Claude), and we reviewed each other. I asked for critiques before code was written. The assistants wrote much of the code, challenged the design and caught errors; I caught theirs too. For example, they showed that one of the model's constants could not be told apart from another, so I dropped it. I read the published version line by line, sent back corrections, and cut anything I could not defend myself.
 
 The full record, including what went wrong, is in [docs/PROMPTLOG.md](docs/PROMPTLOG.md).
 
