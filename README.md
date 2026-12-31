@@ -1,240 +1,165 @@
-# Kuramoto_fireflies
-A project stemming from Nonlinear Dynamics that investigates some aspects of using the Kuramoto model to represent the synchronization of firefly bioluminescence.
+# Kuramoto fireflies
 
-# Visualizing Synchronization in the Kuramoto Model
+How a swarm of fireflies comes to flash in unison, and how artificial light could end a population whose display still looks healthy: simulations and animations of the Kuramoto model of coupled oscillators.
 
-Welcome! This repository has **two parts**. The **animations** explore how populations of coupled nonlinear oscillators spontaneously synchronize: starting from the exact analytical continuum limit ($N \to \infty$), working up to 3D visualizations of finite Gaussian populations, and closing by asking what happens when the sinusoidal coupling rule is swapped for a *phase response curve* (PRC) of the kind measured from North American *Photuris frontalis* fireflies. **Extension 2** stops asking *whether* a population synchronizes and makes coherence a demographic rate, asking whether the swarm still exists in thirty years. The extension is plotted rather than animated, and the mathematics and the measured numbers for both parts are in **[`RESULTS.md`](RESULTS.md)**.
+![Animation of a rotating 3D cloud of 35 spheres. At first they flash yellow at random; over time they lock into step and flash together.](figures/03_ensemble_3d.gif)
 
-Each animation script separates the numerical differential equation solver (`scipy.integrate.solve_ivp`) from the visual scene (`manim`), making it easy to tweak parameters, swap coupling rules, and watch nonlinear dynamics come to life. Some of them include the same solver logic so that each is entirely self contained and a little easier to play with independently from the others.
+*Thirty-five of 1,000 simulated oscillators. Each flashes once per cycle, and coupling pulls them into step. [Full-quality video](figures/03_ensemble_3d.mp4).*
 
-> **Mathematics and results:** this file is an introduction and an operating manual. For the model statements, the critical thresholds, the numerical validation against closed-form solutions, and a discussion of what the firefly PRC experiment does and does not show, see **[`RESULTS.md`](RESULTS.md)**.
+## The question and the main result
 
-> **This branch is the reduced version.** `main` carries the results and the mathematics that can be derived in a few lines each. Two fuller versions sit behind it, and nothing was deleted to make this one. **`both-extensions`** adds a first extension on the *time* a population takes to synchronize &mdash; how that time grows with population size, and what artificial light at night does to it &mdash; with its own &sect;7, three figures and four validator checks. **`extended`** adds, on top of that, the circular-moment hierarchy for the noisy $N \to \infty$ limit, the von Mises stationary state, three further figures and three further checks. The section and figure numbering here has gaps where that material used to sit, left in place so that the three versions agree about what each section and each figure is.
+If fireflies need a synchronized display to find mates, what happens to the population when artificial light weakens that synchrony?
 
-For the full mathematical derivations behind these simulations, please see:
-* **Foundational Theory & Bifurcations:** Strogatz (2000), Acebrón et al. (2005), and Chapter 14 of Strogatz's *Nonlinear Dynamics and Chaos* (3rd ed., 2024).
-* **Exact Continuum Reduction ($N \to \infty$):** Ott & Antonsen (2008).
-* **Firefly Phase-Response Model (`led_firesync`):** Martin, Nechyporenko, Jayaram, & Peleg (2026).
+**In this model, a swarm can still flash in unison while its population is dying out.** The light level that ends the population is always lower than the level that ends synchrony, whatever values the model's constants take. With the growth rates chosen here, collapse begins at half the light level that ends synchrony, and simulating whole nights lowers that threshold by about 5%.
 
----
+![Chart of light intensity against the synchrony a population needs to persist. A curve falls from upper left to lower right. Below it the population persists; above it the population collapses, although synchrony survives up to the dotted line at the right edge.](figures/16_persistence_window.png)
 
-## Acknowledgments & External Code Attribution
+*Across: light intensity, as a fraction of the level that ends synchrony. Up: how much synchrony the population needs to keep growing. In the shaded region the swarm still synchronizes, but the population collapses.*
 
-* **Firefly PRC Code (`peleg-lab/led_firesync`):** The phase-wrapping helpers and hyperbolic tangent PRC functions (`wrap1`, `wrap_half`, `_alpha`, `R_tanh_step`, `Z_from_R`, and `make_tanh_prc`) in `kuramoto_led_firesync_bifur.py` are **not our original work**. They are taken directly from [`simulation/prc_simulator.py`](https://github.com/peleg-lab/led_firesync/blob/master/simulation/prc_simulator.py) by **Owen Martin, Nataliya Nechyporenko, Kaushik Jayaram, and Orit Peleg** (Peleg Lab, University of Colorado Boulder) accompanying their paper *Excitation–inhibition interactions mediate firefly flash synchronization* (2026).
+This is a result about a model, not a measurement of real fireflies. The biological parameters are stated assumptions, not fits to data. The mathematics, numbers and limits are in **[RESULTS.md](RESULTS.md)**.
 
-  The **parameter values we feed those functions, and the mean-field model we put them inside, are ours, not theirs** — and they differ from the upstream work in ways that matter. See [`RESULTS.md`](RESULTS.md) for the specifics; the short version is that the upstream code is an event-driven *single* oscillator driven by LED pulses, while ours is an all-to-all continuous-time ensemble. Only the PRC function is borrowed.
-* **Major Contributors:** Theoretical framing is guided by **Steven H. Strogatz's** *Nonlinear Dynamics and Chaos* (3rd ed., 2024). All animations are powered by **Manim Community** (`manim`), and numerical integrations use **SciPy** (`scipy.integrate.solve_ivp`) and **NumPy**.
-Additional thanks goes to **Ryan Flanagan** for thoughtful discussion, code review, and patience as my partner for the group project.
+## What was done
 
----
+- Animated the Kuramoto model from its exact infinite-population limit up to 1,000 oscillators, checked against closed-form solutions.
+- Tested what happens when the usual sine coupling is replaced by a phase-response function from a study of real fireflies (Martin et al., 2026), with parameter values we chose. With the asymmetric version, this model never synchronized. We report that as an open question, not a finding about fireflies.
+- Built a two-layer model that links one night's synchrony to population growth over years, and found the range of light where the display survives but the population does not.
+- Wrote nine numerical checks against exact results.
+- Studied how long synchrony takes to form, then cut that work from the main version. It is kept on the `both-extensions` and `extended` branches.
 
-## Quick Start & Environment Setup
+## How this was made
 
-Activate your Conda environment containing `manim`, `scipy`, and `numpy`, or create the `kuramoto_project_env` from the provided `environment.yml` file and activate it:
+This began as a group project for a nonlinear dynamics course, with Ryan Flanagan as my partner. The original motivation was mine, but the direction toward fireflies and the population extension were a group effort.
+
+I worked with AI coding assistants (Google Gemini, then Claude), and we reviewed each other. I asked for critiques before code was written. The assistants wrote much of the code, challenged the design and caught errors; I caught theirs too. For example, they showed that one of the model's constants could not be told apart from another, so I dropped it. I read the published version line by line, sent back corrections, and cut anything I could not defend myself.
+
+The full record, including what went wrong, is in [docs/PROMPTLOG.md](docs/PROMPTLOG.md).
+
+## Quick start
+
+**Check the numerics first.** This needs only NumPy and SciPy and takes about a minute or less:
+
+```bash
+pip install numpy scipy
+python validate_closed_form.py
+```
+
+It should end with `ALL CHECKS PASSED`.
+
+**Then render the animations.** These need Manim, which the environment file installs:
 
 ```bash
 conda env create -f environment.yml
 conda activate kuramoto_project_env
+
+# fast preview
+manim -pql kuramoto_ord_par_sim.py InfiniteKuramotoOrderParameter
+# full quality: use -pqh instead of -pql
 ```
 
-`environment.yml` is a deliberately loose, cross-platform specification. If you need the exact package set this project was last run with, `environment.lock.yml` is a full pinned export — but it is Windows/`win-64` specific and will not solve elsewhere. An existing environment under a different name works just as well.
+`environment.yml` works across platforms. `environment.lock.yml` is the exact Windows package set this was last run with. On Windows, activate the environment rather than calling its `python.exe` directly; [the reason is below](#windows-activate-the-environment).
 
-> ⚠️ **Actually activate the environment — do not just call the interpreter by path.**
-> Running `<env>/python.exe script.py` without `conda activate` looks equivalent but is not: on
-> Windows, activation is what puts `<env>\Library\bin` on `PATH`, and that is where the MKL and
-> cairo DLLs live. Without it, MKL's threading layer fails to delay-load `libiomp5md.dll` **on the
-> first BLAS call**, and the interpreter dies with no traceback — taking down `solve_ivp` and
-> Manim's renderer alike, which looks exactly like a bug in those libraries. One-line check:
->
-> ```bash
-> python -c "import numpy as np; print(np.random.rand(7,7) @ np.random.rand(7,7))"
-> ```
->
-> If that kills Python, the environment is not activated. (`MKL_THREADING_LAYER=SEQUENTIAL` works
-> around it; activating properly is the real fix.) Full write-up, including why this was
-> misdiagnosed as a Python 3.14 problem, in
-> [`RESULTS.md`](RESULTS.md#9-environment-hazard-activate-the-environment).
+## The simulations
 
-Then run any script from your terminal:
+Each script keeps the solver (`scipy.integrate.solve_ivp`) separate from the scene (`manim`) and runs on its own.
+
+| | What it shows | Script | Scene |
+|---|---|---|---|
+| 1 | Synchrony growing over time in an infinite population ([video](figures/01_order_parameter_sync.mp4)), and collapsing under weak coupling ([video](figures/02_order_parameter_decay.mp4)) | `kuramoto_ord_par_sim.py` | `InfiniteKuramotoOrderParameter`, `InfiniteKuramotoOrderParameterIncoherence` |
+| 2 | The 3D flashing swarm: 1,000 oscillators, 35 drawn ([video](figures/03_ensemble_3d.mp4)). Slow to render | `kuramoto_3d_sync.py` | `Kuramoto3DSynchronization` |
+| 3 | Final synchrony against coupling strength, with the threshold $K_c = 2\gamma$ marked ([video](figures/04_pitchfork_bifurcation.mp4)) | `kuramoto_k_bifur_sim.py` | `InfiniteKuramotoBifurcation` |
+| 4 | The same diagram for 100 oscillators coupled by the firefly phase-response function, averaged over ten random starts ([video](figures/05_prc_bifurcation.mp4)) | `kuramoto_led_firesync_bifur.py` | `LedFiresyncBifurcation` |
+| 5 | Symmetric response, asymmetric response and sine coupling on one set of axes ([video](figures/06_prc_shape_comparison.mp4)) | `kuramoto_led_firesync_bifur.py` | `PRCShapeComparison` |
+
+Scenes 4 and 5 read a cached sweep, `data/firesync_sweep.npz`. To recompute it, run `python kuramoto_led_firesync_bifur.py --compute` (about 5.5 minutes). These two scenes do **not** reproduce the firefly measurements: only the function is borrowed. See [RESULTS.md, section 6](RESULTS.md#6-the-phase-response-experiment) before citing them.
+
+**Things to try.** These are set at the top of each script or in its `construct()`:
+
+- `k_coupling` ($K$): coupling strength. Above the threshold $K_c$ the population synchronizes. In the 3D scene, try `0.5` to see it never lock.
+- `gamma` ($\gamma$): the spread of natural frequencies in the infinite-population scripts. Raising it from `1.0` to `1.5` in simulation 3 moves the threshold from 2.0 to 3.0.
+- `omega_mean`, `omega_std`: the mean and spread of the natural frequencies in the 3D scene. Its frequencies are Gaussian, so its threshold is about 1.6 times the spread, not $2\gamma$.
+- `y0`: the asymmetry of the phase response. At `0` it is symmetric; near `1` it is strongly asymmetric.
+
+## The light and population model
+
+The simulations above ask whether a swarm synchronizes. This part, called extension 2 in the code and in `RESULTS.md`, asks what weak synchrony costs. It has two layers:
+
+- **One night.** Light intensity $I$ weakens the coupling $K$ between fireflies, and the synchrony $r$ is averaged over a 2.5-hour display ([`phase_layer.py`](phase_layer.py)).
+- **Many years.** The population follows logistic growth, and the growth rate depends on that average: $g(r) = \beta + \alpha r$ with $\alpha > 0$ and $\beta < 0$ ([`population_model.py`](population_model.py)).
+
+The population shrinks when $r$ falls below $r^\ast = -\beta/\alpha$, which happens before synchrony is lost. The formulas for both thresholds, and the measured numbers, are in [RESULTS.md, section 8](RESULTS.md#8-extension-2-coherence-as-a-demographic-rate).
 
 ```bash
-# Fast 480p15 preview render (recommended while experimenting with parameters)
-manim -pql <script_name.py> <SceneClassName>
-
-# High-definition 1080p60 render (recommended for final presentations)
-manim -pqh <script_name.py> <SceneClassName>
-
+python population_model.py             # print the parameters and thresholds
+python population_model.py --compute   # rerun every sweep (about 19 minutes)
+python plot_population.py              # redraw figures 13, 14 and 16 from the cache
 ```
 
-Rendering in 480p15 is the easiest way to get started, but I don't think that it has the same effect.
+## Validation
+
+`validate_closed_form.py` runs nine checks and fails if any tolerance is exceeded:
+
+- **1 to 5:** the simulations against closed-form steady states and thresholds, the fast coupling formula against the full double sum, and duplicated solver code against itself.
+- **6:** the population model's copy of the solver against the 3D scene's.
+- **7 to 9:** the yearly population step, the threshold formulas, and the simulated collapse threshold against the exact one.
+
+Results are written to [`data/validation_table.md`](data/validation_table.md). [RESULTS.md, section 5](RESULTS.md#5-numerical-validation-against-closed-forms) discusses where the numerics do deviate, close to the threshold.
+
+`check_markdown_math.py` checks that the formulas in these documents display correctly on GitHub. Both scripts run automatically on every push.
+
+## Limits
+
+- Nothing here was fitted to real firefly data. The growth rates were chosen to place the collapse threshold conveniently.
+- Every firefly is coupled to every other one. Real fireflies respond to those they can see.
+- Parameters come from two species: the phase response from *Photuris frontalis*, the flash timing from *Photinus carolinus*.
+- In the model a population either fills its habitat or dies out. Real populations can settle in between.
+
+The full list is in [RESULTS.md, section 11](RESULTS.md#11-limitations).
+
+## Credits
+
+- **Phase-response functions.** `wrap1`, `wrap_half`, `_alpha`, `R_tanh_step`, `Z_from_R` and `make_tanh_prc` in `kuramoto_led_firesync_bifur.py` are **not our original work**. They are taken directly from [`simulation/prc_simulator.py`](https://github.com/peleg-lab/led_firesync/blob/master/simulation/prc_simulator.py) by **Owen Martin, Nataliya Nechyporenko, Kaushik Jayaram and Orit Peleg** (Peleg Lab, University of Colorado Boulder), which accompanies their paper *Excitation–inhibition interactions mediate firefly flash synchronization* (2026). The parameter values and the model around the functions are ours, and they differ from the original work in ways that matter ([details](RESULTS.md#6-the-phase-response-experiment)).
+- **Ryan Flanagan**, my partner for the group project, for thoughtful discussion, code review and patience.
+- **Theory.** Steven H. Strogatz, *Nonlinear Dynamics and Chaos* (3rd ed., 2024), chapter 14; Strogatz (2000); Acebrón et al. (2005); and Ott & Antonsen (2008) for the exact infinite-population reduction. All sources are in [`KuramotoReferences.bib`](KuramotoReferences.bib).
+- **Software.** [Manim Community](https://www.manim.community/), SciPy, NumPy and Matplotlib.
+
+## License
+
+MIT licensed, except the six phase-response functions in `kuramoto_led_firesync_bifur.py`. Those are the work of Martin, Nechyporenko, Jayaram and Peleg ([peleg-lab/led_firesync](https://github.com/peleg-lab/led_firesync)), are used here with credit, and are not covered by this license.
 
 ---
 
-## Shared Parameters You Can Tune
+## Notes
 
-Because all four scripts share the same modular solver architecture, you can adjust the physics of the system by editing these variables at the top of each script's `construct()` or solver function:
+### Branches
 
-* **`k_coupling` ($K$) / `k_max`:** The coupling strength between oscillators. Increasing $K$ past the critical threshold $K_c$ triggers a phase transition from random incoherence ($r \approx 0$) to collective synchronization ($r \to 1$).
-* **`gamma` ($\gamma$):** The half-width at half-maximum of the Lorentzian (Cauchy) natural frequency distribution used in the $N \to \infty$ models. Sets the critical threshold at $K_c = 2\gamma$.
-* **`omega_mean` ($\omega_0$) & `omega_std` ($\sigma$):** The mean and standard deviation of the Gaussian natural frequency distribution $\mathcal{N}(\omega_0, \sigma^2)$ used in the finite $N$ simulations. Larger `omega_std` means more unruly oscillators that require a stronger $K$ to lock.
-* **`r0` ($r_0$):** The initial macroscopic order parameter in the infinite $N$ ODE ($0 < r_0 \le 1$). Must be strictly greater than $0$ so the solver isn't trapped on the unstable $r = 0$ equilibrium above $K_c$.
-* **`n_total` / `n_oscillators` ($N$) & `n_sample` ($M$):** Total number of simulated oscillators in the ensemble and the smaller subset extracted for 3D rendering.
-* **`t_max` & `num_steps`:** The total simulation time horizon and the number of discrete time snapshots passed to Manim.
-* **`seeds`:** The list of random seeds used by the PRC sweeps. Each seed is an independent draw of natural frequencies and initial phases; the curves report the mean and standard deviation across them. More seeds means a tighter error band and a longer sweep.
-* **`Ymax`, `kappa`, `phi_c`, `y0`:** Shape parameters of the tanh phase response curve — amplitude, steepness, horizontal offset, and vertical offset. `y0` is the important one: at `y0 = 0` the PRC is perfectly odd (symmetric), and as $y_0 \to 1$ it becomes strongly asymmetric. See [`RESULTS.md`](RESULTS.md).
+`main` is the reduced version: the results, and the mathematics that can be derived in a few lines each. Two fuller versions are kept.
 
----
+- **`both-extensions`** adds the first extension, on how long a population takes to synchronize, how that grows with its size, and what artificial light does to it.
+- **`extended`** also adds a treatment of noise in the infinite-population limit.
 
-## The Simulations
+Section and figure numbers on `main` have gaps where that material was, so all three versions agree on what each number means.
 
-### 1. Infinite N Order Parameter Over Time (`kuramoto_ord_par_sim.py`)
+### Windows: activate the environment
 
-* **What it shows:** Plots two scenes. The first is the time evolution of the macroscopic coherence $r(t)$ in the first quadrant as an infinite population of oscillators transitions from near-incoherence ($r_0 = 0.05$) to a locked steady state under strong coupling ($K = 4 > K_c$). The second uses modified parameters to start from an almost perfectly synchronized population ($r_0 = 0.95$) under *weak* coupling ($K = 1.5 < K_c$) and watch the coherence collapse: on the Ott–Antonsen manifold the incoherent state $r = 0$ is the stable fixed point, and $r$ relaxes to it exponentially at rate $\gamma - K/2$.
-  * *A note on what this is not:* this decay is **not** Landau damping. Landau damping is a distinct phase-mixing phenomenon in the full kinetic (continuity) equation, where coherence decays even though no eigenvalue of the linearization has a negative real part. The Ott–Antonsen reduction cannot exhibit it, because it has already restricted the dynamics to a finite-dimensional invariant manifold on which the decay is an ordinary exponential approach to a stable fixed point. See Strogatz (2000) and Acebrón et al. (2005), which draw exactly this distinction.  
-* **The Approach:** Uses the **Ott–Antonsen (2008) ansatz** for a Lorentzian frequency distribution, which collapses the infinite-dimensional continuity PDE into a single exact scalar ODE: $\dot{r} = (\frac{K}{2} - \gamma)r - \frac{K}{2}r^3$.
-* **How to run:**
-The first:
+Run `conda activate` before any script. Calling `<env>/python.exe script.py` directly looks equivalent but is not: activation puts `<env>\Library\bin` on `PATH`, where the MKL and cairo DLLs live. Without it, Python can die with no error message on its first matrix multiplication. To check:
+
 ```bash
-manim -pqh kuramoto_ord_par_sim.py InfiniteKuramotoOrderParameter
-
-```
-The second: 
-```bash
-manim -pqh kuramoto_ord_par_sim.py InfiniteKuramotoOrderParameterIncoherence
-
+python -c "import numpy as np; print(np.random.rand(7,7) @ np.random.rand(7,7))"
 ```
 
+If that kills Python, the environment is not active. The full explanation is in [RESULTS.md, section 9](RESULTS.md#9-environment-hazard-activate-the-environment).
 
-### 2. 3D Rotating Ensemble & Phase Flashing (`kuramoto_3d_sync.py`)
+### Still frames
 
-* **What it shows:** Orbits a 3D cloud of blue spheres that flash bright yellow each time their phase passes through zero ($\theta_i \equiv 0 \pmod{2\pi}$). What starts as chaotic sparkling gradually locks into a unified, rhythmic pulse.
-* **The Approach:** Simulates a large finite population ($N = 1000$) with Gaussian frequencies in $\mathcal{O}(N)$ time using the mean-field trigonometric identity $\frac{1}{N}\sum_j \sin(\theta_j - \theta_i) = R_y \cos\theta_i - R_x \sin\theta_i$. To keep the 3D scene fast and uncluttered, we slice the first $M = 35$ rows (`solution.y[:n_sample, :]`) so we track the exact same 35 oscillators across every frame.
-* **How to run:** Please note that it will take a much longer time than the others to render, but is worth it. Run with -pql to render versions faster, but I still recommend the final be the higher quality rendering.
-```bash
-manim -pqh kuramoto_3d_sync.py Kuramoto3DSynchronization
-
-```
-
-* **Play around with this:** Adjust `omega_mean` to speed up or slow down the overall flashing cadence, or lower `k_coupling` to `0.5` to see the spheres flash out of sync indefinitely. For a *Gaussian* frequency distribution the threshold is $K_c = 2/(\pi g(0)) = 2\sigma\sqrt{2\pi}/\pi \approx 1.5958\sigma$, so the scene as shipped (`omega_std = 1.0`) has $K_c \approx 1.596$, while the solver's own default (`omega_std = 0.8`) would give $K_c \approx 1.277$. Note that this is *not* the Lorentzian $K_c = 2\gamma$ used by simulations 1 and 3.
-
-
-### 3. Infinite N Pitchfork Bifurcation Diagram (`kuramoto_k_bifur_sim.py`)
-
-* **What it shows:** Draws the classic steady-state phase transition curve ($r_\infty$ vs. $K$) with a dashed red marker at the critical threshold $K_c = 2\gamma$.
-* **The Approach:** Duplicates `kuramoto_oa_ode` and `solve_order_parameter` from Simulation 1 (so the script stands alone) and drives them from a parameter sweep (`sweep_coupling_strength`). For each $K \in [0, 6]$, it integrates the ODE out to $t_{\max} = 120$ (long enough to overcome critical slowing down right near $K_c$) and records the final converged value `r_trajectory[-1]`. `validate_closed_form.py` checks that the two copies of the solver still agree, and that this swept curve matches the closed form $r_\infty = \sqrt{1 - 2\gamma/K}$.
-* **How to run:**
-```bash
-manim -pqh kuramoto_k_bifur_sim.py InfiniteKuramotoBifurcation
-
-```
-
-
-* **Try this:** Change `gamma` from `1.0` to `1.5` in `construct()` to watch the critical threshold $K_c$ shift rightward to $3.0$.
-
-### 4. Firefly PRC Bifurcation Diagram (`kuramoto_led_firesync_bifur.py`)
-
-* **What it shows:** An $r$ vs. $K$ bifurcation diagram for $N = 100$ Gaussian oscillators coupled through a *phase response curve* instead of the usual sine, with a shaded $\pm 1$ SD band showing the spread across independent random realizations.
-* **The Approach:** Takes the Peleg Lab's `make_tanh_prc` factory from `prc_simulator.py` and drives it through a vectorized $100 \times 100$ pairwise interaction matrix. Pairwise radian differences are converted into half-wrapped unit-cycle phases $\phi_{\text{eval}} \in (-0.5, 0.5]$ at each step. Because $N = 100$ carries finite-size jitter of order $\mathcal{O}(1/\sqrt{N})$, each realization averages $r(t)$ over the final 25% of its trajectory, and the sweep is then repeated over many seeds so the curve carries an honest error estimate rather than being one lucky draw.
-* **Important caveat:** this is **not** a reproduction of the firefly measurements. The PRC *function* is theirs; the parameter values are ours, and the surrounding mean-field model is ours. Read [`RESULTS.md`](RESULTS.md) before citing anything from this figure.
-* **How to run:**
-```bash
-# compute the sweep once and cache it (this is the slow part)
-python kuramoto_led_firesync_bifur.py --compute
-
-# then render as often as you like, straight from the cache
-manim -pqh kuramoto_led_firesync_bifur.py LedFiresyncBifurcation
-```
-
-### 5. Does The Shape Of The Phase Response Matter? (`kuramoto_led_firesync_bifur.py`)
-
-* **What it shows:** The same $r$ vs. $K$ sweep for three different coupling rules on one set of axes — a symmetric (odd) tanh PRC, an asymmetric tanh PRC in the regime the upstream paper's own parameter search actually explores, and plain sinusoidal Kuramoto coupling — each with its own $\pm 1$ SD band.
-* **Why:** the excitation–inhibition *asymmetry* of the phase response is the whole point of the firefly paper, and it is exactly the feature a sine coupling cannot have. This scene asks whether that asymmetry changes the character of the transition. It is posed as an open question, not an answer.
-* **The Approach:** all three couplings are normalized to unit peak amplitude, so that a given $K$ means the same coupling strength on every curve. Without that normalization the comparison would be meaningless — see [`RESULTS.md`](RESULTS.md).
-* **How to run:**
-```bash
-python kuramoto_led_firesync_bifur.py --compute
-manim -pqh kuramoto_led_firesync_bifur.py PRCShapeComparison
-```
-
----
-
-## Extension 2: Coherence As A Demographic Rate
-
-Simulations 1&ndash;5 ask *whether* a swarm synchronizes. None of them asks what being weakly synchronized **costs**. This extension makes coherence a rate: if finding a mate depends on a coherent display, then `r` is a per-capita birth rate, and the question becomes whether the population still exists in thirty years. It is deliberately small &mdash; no new closure, no new solver, no stochastic layer. It is plotted rather than animated: the results are quantitative and the figures are wanted as vector PDFs, so `matplotlib` writes them straight into `figures/` and `make_figures.py` is not involved.
-
-* **The two layers:**
-  * **Phase**, on the scale of a night. The finite $N$ integrator of [`phase_layer.py`](phase_layer.py), with light entering as a coupling loss, $\dot\Theta_i = \omega_i + (K-I)r\sin(\psi-\Theta_i)$, run over one 2.5-hour display window per intensity. The night-averaged coherence is the only thing that crosses between the layers.
-  * **Population**, on the scale of a generation. Logistic growth whose per-capita rate is last season's coherence, $g(r) = \beta + \alpha r$ with $\alpha > 0$ and $\beta < 0$.
-* **The headline:** the two thresholds are not the same. Synchrony disappears at $I_{\max} = K - K_c$; the population collapses at $I_c = K - K_c/(1 - r^{*2})$, and the gap $K_c r^{*2}/(1-r^{*2})$ is strictly positive for *every* admissible choice of the constants. There is always a band of light intensity in which the display is still visibly synchronous and the population is going extinct. Simulating real nights rather than idealized plateaux widens that band by a further 5%.
-* **One effective parameter.** $K$ and $I$ enter the phase layer only through $K - I$, so a two-dimensional sweep collapses to one dimension. Three couplings are run to demonstrate it rather than to assume it.
-* **The yearly map is the logistic solved exactly.** One year is advanced with the closed-form solution of the logistic rather than a numerical step, so there is no step size to choose, $[0, N_{\max}]$ is invariant for either sign of $g$, and extinction decays to zero instead of oscillating. Check 7 verifies it against `solve_ivp`, checks its $g \to 0$ limit, and confirms the invariance.
-* **How to run:**
-```bash
-# compute all three sweeps once and cache them (~19 min, timed on completion)
-python population_model.py --compute
-
-# render figures 13, 14 and 16 straight into figures/, from the cache
-python plot_population.py
-```
-`python population_model.py` alone prints the parameter set and the closed-form thresholds, `--demo` runs a single intensity end to end, and `--quick` gives `--compute` a coarse grid for a smoke test.
-
-The mathematics, the measured numbers and the discussion are in [`RESULTS.md`](RESULTS.md#8-extension-2-coherence-as-a-demographic-rate).
-
----
-
-## Numerical Validation
-
-The animations are only worth as much as the numerics behind them, so the solvers are checked against exact results:
+To save the last frame of a scene as a `.png`:
 
 ```bash
-python validate_closed_form.py
-```
-
-Nine checks, each against an exact result. The first five cover simulations 1&ndash;5: the swept order parameter against the closed form $r_\infty = \sqrt{1 - 2\gamma/K}$, the $\mathcal{O}(N)$ mean-field shortcut against the brute-force $\mathcal{O}(N^2)$ double sum, the two duplicated copies of the solver against each other, the Gaussian threshold formula, and the grid resampling. Check 6 guards a duplication that is deliberate: [`phase_layer.py`](phase_layer.py) keeps its own copy of the mean-field right-hand side so that the extension need not import Manim, and that copy is checked against the 3D scene's, in both its one-dimensional and its batched form.
-
-There is a second, much smaller checker:
-
-```bash
-python check_markdown_math.py
-```
-
-It reads every tracked markdown file and exits non-zero on the seven ways LaTeX in markdown is
-known to break on GitHub &mdash; an inline span opening against anything but whitespace, a line
-start, `(` or `**`, which is what makes `finite-$N$`, `yr$^{-1}$` and `$0.86$`&ndash;`$0.89$`
-fail where `finite $N$` works; a span closing against a letter or a digit; a span crossing a line
-break, which is what odd dollar parity on a line catches; the spacing macros, which render as
-literal punctuation; the percent macro, which is dropped silently; single-asterisk emphasis
-wrapped around math, which renders none of it; and an unescaped `|` inside math or inside a code
-span in a table row, which splits the cell and quietly stops the whole table being a table. Four
-rounds of rendering faults on this branch went into it, each with a cause the previous round's
-check could not see, and two more rules came from repairing the `extended` branch. Every rule was
-confirmed against GitHub's own renderer rather than reasoned about from the source.
-
-Checks 7&ndash;9 cover extension 2: the yearly map against `solve_ivp` on the same ODE, including that it keeps $N$ inside $[0, N_{\max}]$ for *either* sign of $g$; the threshold identities and the exactness of the $K-I$ degeneracy; and the simulated collapse threshold against the closed-form $I_c$.
-
-Check 9 is the only one that puts a particle simulation on one side rather than comparing two evaluations of formulas, which makes it the one that would catch the two layers of extension 2 disagreeing about $K - I$. Checks 3 and 6 compare two codepaths against each other too, but both sides are copies of one formula, so what they catch is copy drift.
-
-It exits nonzero if any tolerance is breached, and writes its results table to `data/validation_table.md`. The table and a discussion of where the numerics *do* deviate (right at the critical point) are in [`RESULTS.md`](RESULTS.md).
-
----
-
-## Appendix: Commands To Generate .png Files Of Ending Frames
-
-```bash
-# general form
-manim -sqh <script_name.py> <SceneClassName>
-# for each scene
 manim -sqh kuramoto_ord_par_sim.py InfiniteKuramotoOrderParameter
-
 manim -sqh kuramoto_ord_par_sim.py InfiniteKuramotoOrderParameterIncoherence
-
 manim -sqh kuramoto_k_bifur_sim.py InfiniteKuramotoBifurcation
-
 manim -sqh kuramoto_led_firesync_bifur.py LedFiresyncBifurcation
-
 manim -sqh kuramoto_led_firesync_bifur.py PRCShapeComparison
-
 manim -sqh kuramoto_3d_sync.py Kuramoto3DSynchronization
 ```
 
-Manim writes these under `media/`, which is treated as scratch space and is not tracked by git. The final renders that this project ships are copied into [`figures/`](figures/) under stable filenames — Manim stamps its own output names with its version number, which would otherwise break every link here on the next upgrade.
+Manim writes to `media/`, which git ignores. The finished versions are copied into [`figures/`](figures/) under fixed names.

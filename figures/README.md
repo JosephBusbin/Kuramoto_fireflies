@@ -25,7 +25,7 @@ manim -qh kuramoto_led_firesync_bifur.py PRCShapeComparison
 
 # still frames (same list, -sqh instead of -qh)
 manim -sqh kuramoto_ord_par_sim.py InfiniteKuramotoOrderParameter
-# ... etc, see the appendix of ../README.md
+# ... etc, see "Still frames" at the end of ../README.md
 
 # then copy into this directory
 python ../make_figures.py --check   # report what is missing or stale
@@ -42,7 +42,7 @@ means, so an older render carrying the same scene name is wrong rather than mere
 |---|---|
 | `01_order_parameter_sync.{mp4,png}` | $r(t)$ rising to the coherent state, $K = 4 > K_c$ |
 | `02_order_parameter_decay.{mp4,png}` | $r(t)$ decaying from $r_0 = 0.95$, $K = 1.5 < K_c$ |
-| `03_ensemble_3d.{mp4,png}` | $N = 1000$ Gaussian ensemble, 35 tracked oscillators flashing |
+| `03_ensemble_3d.{mp4,png,gif}` | $N = 1000$ Gaussian ensemble, 35 tracked oscillators flashing; the gif is a small copy of the mp4 for the main README |
 | `04_pitchfork_bifurcation.{mp4,png}` | $r_\infty$ vs. $K$ with $K_c = 2\gamma$ marked |
 | `05_prc_bifurcation.{mp4,png}` | PRC sweep, mean over seeds with $\pm 1$ SD band |
 | `06_prc_shape_comparison.{mp4,png}` | symmetric PRC vs. asymmetric PRC vs. sine |
@@ -54,6 +54,13 @@ not an empty one: phase is encoded in colour, so coherence means uniformity, and
 frame cannot distinguish "all in step, between flashes" from "nothing happening". The
 mid-run frames of the video, where the population is still incoherent, show the mixed
 blue/yellow speckle. Watch the mp4 for this scene; the png is a thumbnail, not the result.
+
+`03_ensemble_3d.gif` is made from the mp4 with ffmpeg, not by `make_figures.py`, so remake it
+after a new render:
+
+```bash
+ffmpeg -y -i figures/03_ensemble_3d.mp4 -vf "fps=12,scale=480:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=64[p];[b][p]paletteuse=dither=bayer:bayer_scale=4" figures/03_ensemble_3d.gif
+```
 
 ## The extension figures
 

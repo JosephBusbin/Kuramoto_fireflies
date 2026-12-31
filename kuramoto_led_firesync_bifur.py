@@ -65,6 +65,11 @@ from manim import (
 # and y0 = 0 in particular sits far outside that range. At y0 = 0 the curve is
 # perfectly odd, which switches OFF the excitation-inhibition asymmetry that the
 # upstream paper is about. See RESULTS.md.
+#
+# LICENSE: this repository is MIT licensed, except the six phase-response functions
+# below (wrap1, wrap_half, _alpha, R_tanh_step, Z_from_R, make_tanh_prc). Those are the
+# work of Martin, Nechyporenko, Jayaram and Peleg (peleg-lab/led_firesync), are used
+# here with credit, and are not covered by this license.
 # ----------------------------------------------------------------------------------
 
 def wrap1(u: np.ndarray) -> np.ndarray:
