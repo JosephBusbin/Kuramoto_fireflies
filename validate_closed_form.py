@@ -53,6 +53,16 @@ from scipy.integrate import solve_ivp
 # Import from the scene modules on purpose: the point is to validate the code the
 # animations actually run, not a second re-implementation that could agree with
 # itself while both are wrong.
+try:
+    import manim  # noqa: F401
+except ModuleNotFoundError:
+    # The checks use only the solvers, never the scenes, so placeholders are enough.
+    import types
+    _stub = types.ModuleType("manim")
+    _stub.__getattr__ = lambda name: (
+        type(name, (), {}) if name[:1].isupper() and not name.isupper() else 1.0
+    )
+    sys.modules["manim"] = _stub
 import kuramoto_3d_sync as sim_3d
 import kuramoto_k_bifur_sim as sim_bifur
 import kuramoto_ord_par_sim as sim_ord_par
